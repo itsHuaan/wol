@@ -1,0 +1,139 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+/// Lightweight JSON persistence abstraction backed by `dart:io` files on
+/// device/desktop (with zero external package dependencies) and optional
+/// in-memory storage for tests.
+abstract class LocalStorage {
+  Future<String?> readString(String key);
+  Future<void> writeString(String key, String value);
+  Future<void> remove(String key);
+
+  Future<Map<String, dynamic>?> readJsonMap(String key) async {
+    final raw = await readString(key);
+    if (raw == null || raw.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<List<dynamic>?> readJsonList(String key) async {
+    final raw = await readString(key);
+    if (raw == null || raw.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is List<dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> writeJson(String key, Object value) {
+    return writeString(key, jsonEncode(value));
+  }
+}
+
+class FileLocalStorage extends LocalStorage {
+  FileLocalStorage({Directory? directory}) : _explicitDirectory = directory;
+
+  static const MethodChannel _androidStorageChannel =
+      MethodChannel('com.example.wol/storage');
+
+  final Directory? _explicitDirectory;
+  Directory? _cachedDirectory;
+
+  Future<Directory> _resolveDirectory() async {
+    if (_cachedDirectory != null) return _cachedDirectory!;
+    if (_explicitDirectory != null) {
+      await _explicitDirectory.create(recursive: true);
+      _cachedDirectory = _explicitDirectory;
+      return _cachedDirectory!;
+    }
+
+    Directory? target;
+    if (Platform.isAndroid) {
+      try {
+        final path = await _androidStorageChannel.invokeMethod<String>('getFilesDir');
+        if (path != null && path.isNotEmpty) {
+          target = Directory('$path/wol_data');
+        }
+      } on MissingPluginException {
+        // Fallback when running under unit/widget tests.
+      } on PlatformException {
+        // Fallback below.
+      }
+    }
+
+    if (target == null) {
+      final base = Platform.environment['APPDATA'] ??
+          Platform.environment['XDG_DATA_HOME'] ??
+          Platform.environment['HOME'];
+      if (base != null && base.isNotEmpty) {
+        target = Directory('$base${Platform.pathSeparator}wol_client');
+      } else {
+        target = Directory('${Directory.systemTemp.path}${Platform.pathSeparator}wol_client');
+      }
+    }
+
+    await target.create(recursive: true);
+    _cachedDirectory = target;
+    return target;
+  }
+
+  Future<File> _fileForKey(String key) async {
+    final dir = await _resolveDirectory();
+    final safeKey = key.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
+    return File('${dir.path}${Platform.pathSeparator}$safeKey.json');
+  }
+
+  @override
+  Future<String?> readString(String key) async {
+    try {
+      final file = await _fileForKey(key);
+      if (!await file.exists()) return null;
+      return await file.readAsString();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> writeString(String key, String value) async {
+    final file = await _fileForKey(key);
+    await file.writeAsString(value, flush: true);
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    try {
+      final file = await _fileForKey(key);
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } on FileSystemException {
+      // Ignore missing/locked files on cleanup.
+    }
+  }
+}
+
+class MemoryLocalStorage extends LocalStorage {
+  final Map<String, String> _store = {};
+
+  @override
+  Future<String?> readString(String key) async => _store[key];
+
+  @override
+  Future<void> writeString(String key, String value) async {
+    _store[key] = value;
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    _store.remove(key);
+  }
+}
