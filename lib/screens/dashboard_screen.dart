@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -7,9 +8,11 @@ import '../models/device.dart';
 import '../repositories/device_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../services/network_discovery_service.dart';
+import '../services/app_update_service.dart';
 import '../services/wol_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arp_refresh_bar.dart';
+import '../widgets/app_update_dialog.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/device_card.dart';
 import '../widgets/device_form_modal.dart';
@@ -46,6 +49,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<Device> _devices = [];
   AppSettings _settings = const AppSettings();
   bool _isLoading = true;
+  bool _isCheckingForUpdates = false;
 
   late final AnimationController _skeletonPulseController;
 
@@ -86,6 +90,11 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (mounted) {
         _skeletonPulseController.stop();
         setState(() => _isLoading = false);
+        if (Platform.isAndroid) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _checkForAppUpdates(silent: true);
+          });
+        }
       }
     }
   }
@@ -219,7 +228,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     final confirmed = await showWolConfirmDialog(
       context: context,
       title: 'Delete Device',
-      message: 'Remove "${device.name}" from your saved devices? This cannot be undone.',
+      message:
+          'Remove "${device.name}" from your saved devices? This cannot be undone.',
       confirmLabel: 'Delete',
       destructive: true,
     );
@@ -278,15 +288,42 @@ class _DashboardScreenState extends State<DashboardScreen>
       await widget.settingsRepository.saveSettings(updated);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _settings = _settings.copyWith(
-            internalNetwork: !updated.internalNetwork,
-          ));
+      setState(
+        () => _settings = _settings.copyWith(
+          internalNetwork: !updated.internalNetwork,
+        ),
+      );
       widget.toastController.error('Failed to save network mode');
     }
   }
 
   Future<void> _openHelpModal() async {
     await showWolHelpModal(context: context);
+  }
+
+  Future<void> _checkForAppUpdates({bool silent = false}) async {
+    if (_isCheckingForUpdates) return;
+    _isCheckingForUpdates = true;
+    try {
+      final updateService = AppUpdateService();
+      final release = await updateService.checkForUpdate();
+      if (!mounted) return;
+      if (release == null) {
+        if (!silent) widget.toastController.success('WOL is up to date');
+        return;
+      }
+      await showAppUpdateDialog(
+        context: context,
+        updateService: updateService,
+        release: release,
+      );
+    } catch (error) {
+      if (mounted && !silent) {
+        widget.toastController.error('Could not check for updates: $error');
+      }
+    } finally {
+      _isCheckingForUpdates = false;
+    }
   }
 
   @override
@@ -305,188 +342,236 @@ class _DashboardScreenState extends State<DashboardScreen>
           final mainHorizontalPadding = isMd ? 32.0 : 16.0;
 
           return Column(
-        children: [
-          // Sticky Top Bar with SafeArea support for Android notches/status bar
-          ClipRect(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppColors.graphite950.withValues(alpha: 0.88),
-                  border: const Border(
-                    bottom: BorderSide(color: AppColors.graphite800),
-                  ),
-                ),
-                child: SafeArea(
-                  bottom: false,
-                  child: SizedBox(
-                    height: 56,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: headerHorizontalPadding,
+            children: [
+              // Sticky Top Bar with SafeArea support for Android notches/status bar
+              ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: AppColors.graphite950.withValues(alpha: 0.88),
+                      border: const Border(
+                        bottom: BorderSide(color: AppColors.graphite800),
                       ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: AppColors.busbar500,
-                              borderRadius: BorderRadius.circular(7),
-                            ),
-                            child: const Icon(
-                              Icons.power_settings_new,
-                              size: 17,
-                              color: AppColors.graphite950,
-                            ),
+                    ),
+                    child: SafeArea(
+                      bottom: false,
+                      child: SizedBox(
+                        height: 56,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: headerHorizontalPadding,
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Row(
-                              children: [
-                                Text(
-                                  'WOL',
-                                  style: AppTypography.sans(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.8,
-                                    color: AppColors.frost,
-                                  ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color: AppColors.busbar500,
+                                  borderRadius: BorderRadius.circular(7),
                                 ),
-                                if (isSm) ...[
-                                  const SizedBox(width: 10),
-                                  Flexible(
-                                    child: Text(
-                                      'Wake-on-LAN',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                child: const Icon(
+                                  Icons.power_settings_new,
+                                  size: 17,
+                                  color: AppColors.graphite950,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      'WOL',
                                       style: AppTypography.sans(
-                                        fontSize: 13,
-                                        color: AppColors.ash500,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1.8,
+                                        color: AppColors.frost,
+                                      ),
+                                    ),
+                                    if (isSm) ...[
+                                      const SizedBox(width: 10),
+                                      Flexible(
+                                        child: Text(
+                                          'Wake-on-LAN',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTypography.sans(
+                                            fontSize: 13,
+                                            color: AppColors.ash500,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                height: 32,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: _toggleNetworkMode,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.busbar500.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: AppColors.busbar500.withValues(
+                                          alpha: 0.45,
+                                        ),
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      _settings.internalNetwork
+                                          ? 'INTERNAL · LAN'
+                                          : 'EXTERNAL · INTERNET',
+                                      style: AppTypography.sans(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.busbar400,
                                       ),
                                     ),
                                   ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          SizedBox(
-                            height: 32,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(8),
-                              onTap: _toggleNetworkMode,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
-                                decoration: BoxDecoration(
-                                  color: AppColors.busbar500.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: AppColors.busbar500.withValues(alpha: 0.45)),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  _settings.internalNetwork ? 'INTERNAL · LAN' : 'EXTERNAL · INTERNET',
-                                  style: AppTypography.sans(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.busbar400),
                                 ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: IconButton(
-                              padding: EdgeInsets.zero,
-                              tooltip: 'Setup Guide',
-                              onPressed: _openHelpModal,
-                              icon: const Icon(
-                                Icons.help_outline,
-                                size: 20,
-                                color: AppColors.ash400,
+                              const SizedBox(width: 4),
+                              SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: IconButton(
+                                  padding: EdgeInsets.zero,
+                                  tooltip: 'Setup Guide',
+                                  onPressed: _openHelpModal,
+                                  icon: const Icon(
+                                    Icons.help_outline,
+                                    size: 20,
+                                    color: AppColors.ash400,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                          SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: IconButton(
-                              padding: EdgeInsets.zero,
-                              tooltip: 'Settings',
-                              onPressed: _openSettingsModal,
-                              icon: const Icon(
-                                Icons.settings_outlined,
-                                size: 20,
-                                color: AppColors.ash400,
+                              SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: PopupMenuButton<String>(
+                                  tooltip: 'Settings and updates',
+                                  onSelected: (value) {
+                                    if (value == 'settings') {
+                                      _openSettingsModal();
+                                    } else if (value == 'updates') {
+                                      _checkForAppUpdates();
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
+                                    if (Platform.isAndroid)
+                                      const PopupMenuItem(
+                                        value: 'updates',
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.system_update_alt,
+                                              size: 18,
+                                            ),
+                                            SizedBox(width: 10),
+                                            Text('Check for updates'),
+                                          ],
+                                        ),
+                                      ),
+                                    const PopupMenuItem(
+                                      value: 'settings',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.settings_outlined,
+                                            size: 18,
+                                          ),
+                                          SizedBox(width: 10),
+                                          Text('Settings'),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                  child: const Icon(
+                                    Icons.settings_outlined,
+                                    size: 20,
+                                    color: AppColors.ash400,
+                                  ),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
 
-          Expanded(
-            child: Column(
-              children: [
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1536),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          mainHorizontalPadding,
-                          12,
-                          mainHorizontalPadding,
-                          8,
+              Expanded(
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1536),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              mainHorizontalPadding,
+                              12,
+                              mainHorizontalPadding,
+                              8,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildSectionHeader(),
+                                SizedBox(height: isMd ? 16 : 10),
+                                Expanded(
+                                  child: _buildBody(
+                                    isMd: isMd,
+                                    isLg: isLg,
+                                    isXl: isXl,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildSectionHeader(),
-                            SizedBox(height: isMd ? 16 : 10),
-                            Expanded(
-                              child: _buildBody(
-                                isMd: isMd,
-                                isLg: isLg,
-                                isXl: isXl,
+                      ),
+                    ),
+                    if (!_settings.syncArpWithWake)
+                      SafeArea(
+                        top: false,
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1536),
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                mainHorizontalPadding,
+                                8,
+                                mainHorizontalPadding,
+                                12,
+                              ),
+                              child: ArpRefreshBar(
+                                onRefresh: _handleRefreshArpFooter,
+                                lastRefreshedAt: _settings.lastArpRefresh,
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
-                if (!_settings.syncArpWithWake)
-                  SafeArea(
-                    top: false,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1536),
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            mainHorizontalPadding,
-                            8,
-                            mainHorizontalPadding,
-                            12,
-                          ),
-                          child: ArpRefreshBar(
-                            onRefresh: _handleRefreshArpFooter,
-                            lastRefreshedAt: _settings.lastArpRefresh,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      );
+              ),
+            ],
+          );
         },
       ),
     );
@@ -579,11 +664,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         if (constraints.maxWidth < 480) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              titleBlock,
-              const SizedBox(height: 14),
-              actions,
-            ],
+            children: [titleBlock, const SizedBox(height: 14), actions],
           );
         }
         return Row(
@@ -636,107 +717,107 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (_devices.isEmpty) {
       return SingleChildScrollView(
         child: CustomPaint(
-        painter: _DashedBorderPainter(
-          color: AppColors.graphite700,
-          radius: 12,
-        ),
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: isMd ? 48 : 20,
-            vertical: isMd ? 44 : 32,
+          painter: _DashedBorderPainter(
+            color: AppColors.graphite700,
+            radius: 12,
           ),
-          decoration: BoxDecoration(
-            color: AppColors.graphite900.withValues(alpha: 0.45),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.graphite850,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.graphite800),
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: isMd ? 48 : 20,
+              vertical: isMd ? 44 : 32,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.graphite900.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.graphite850,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.graphite800),
+                  ),
+                  child: const Icon(
+                    Icons.power_settings_new,
+                    size: 28,
+                    color: AppColors.busbar400,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.power_settings_new,
-                  size: 28,
-                  color: AppColors.busbar400,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'No saved devices yet',
-                textAlign: TextAlign.center,
-                style: AppTypography.sans(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.frost,
-                ),
-              ),
-              const SizedBox(height: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Text(
-                  'Add a computer\'s MAC address to wake it remotely over Wi-Fi, LAN, or your router.',
+                const SizedBox(height: 16),
+                Text(
+                  'No saved devices yet',
                   textAlign: TextAlign.center,
                   style: AppTypography.sans(
-                    fontSize: 14,
-                    color: AppColors.ash400,
-                    height: 1.45,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.frost,
                   ),
                 ),
-              ),
-              const SizedBox(height: 22),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.center,
-                children: [
-                  WolButton(
-                    variant: WolButtonVariant.primary,
-                    onPressed: () => _openAddModal(),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.add, size: 16),
-                        SizedBox(width: 8),
-                        Text('Add First Device'),
-                      ],
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Text(
+                    'Add a computer\'s MAC address to wake it remotely over Wi-Fi, LAN, or your router.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.sans(
+                      fontSize: 14,
+                      color: AppColors.ash400,
+                      height: 1.45,
                     ),
                   ),
-                  WolButton(
-                    variant: WolButtonVariant.secondary,
-                    onPressed: _openDiscoverModal,
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.radar, size: 16),
-                        SizedBox(width: 8),
-                        Text('Scan Local Network'),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              WolButton(
-                variant: WolButtonVariant.ghost,
-                size: WolButtonSize.sm,
-                onPressed: _openHelpModal,
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
+                ),
+                const SizedBox(height: 22),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  alignment: WrapAlignment.center,
                   children: [
-                    Icon(Icons.help_outline, size: 14),
-                    SizedBox(width: 6),
-                    Text('How Wake-on-LAN works'),
+                    WolButton(
+                      variant: WolButtonVariant.primary,
+                      onPressed: () => _openAddModal(),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.add, size: 16),
+                          SizedBox(width: 8),
+                          Text('Add First Device'),
+                        ],
+                      ),
+                    ),
+                    WolButton(
+                      variant: WolButtonVariant.secondary,
+                      onPressed: _openDiscoverModal,
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.radar, size: 16),
+                          SizedBox(width: 8),
+                          Text('Scan Local Network'),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 14),
+                WolButton(
+                  variant: WolButtonVariant.ghost,
+                  size: WolButtonSize.sm,
+                  onPressed: _openHelpModal,
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.help_outline, size: 14),
+                      SizedBox(width: 6),
+                      Text('How Wake-on-LAN works'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
         ),
       );
     }
@@ -770,10 +851,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     ];
 
     return SingleChildScrollView(
-      child: _ResponsiveCardGrid(
-        columns: cols,
-        children: cards,
-      ),
+      child: _ResponsiveCardGrid(columns: cols, children: cards),
     );
   }
 }
@@ -781,10 +859,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 /// Arranges cards cleanly in natural-height rows so text never clips or
 /// overflows across font scales or breakpoints.
 class _ResponsiveCardGrid extends StatelessWidget {
-  const _ResponsiveCardGrid({
-    required this.columns,
-    required this.children,
-  });
+  const _ResponsiveCardGrid({required this.columns, required this.children});
 
   final int columns;
   final List<Widget> children;

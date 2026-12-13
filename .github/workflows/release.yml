@@ -142,6 +142,16 @@ jobs:
           flutter build apk --release --build-name=${{ steps.extract_version.outputs.version }} --build-number=${{ steps.extract_version.outputs.build_number }}
           cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/wol-${{ steps.extract_version.outputs.tag }}.apk"
 
+      - name: Create Release Version Manifest
+        shell: pwsh
+        run: |
+          $manifest = [ordered]@{
+            tag = "${{ steps.extract_version.outputs.tag }}"
+            version = "${{ steps.extract_version.outputs.version }}"
+            buildNumber = [int]"${{ steps.extract_version.outputs.build_number }}"
+          }
+          $manifest | ConvertTo-Json | Out-File -FilePath "build/app/outputs/flutter-apk/wol-${{ steps.extract_version.outputs.tag }}.json" -Encoding utf8
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         env:
@@ -157,6 +167,7 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             build/app/outputs/flutter-apk/wol-${{ steps.extract_version.outputs.tag }}.apk
+            build/app/outputs/flutter-apk/wol-${{ steps.extract_version.outputs.tag }}.json
 
       - name: Verify Uploaded Release Assets
         shell: pwsh
@@ -178,6 +189,12 @@ jobs:
             exit 1
           }
           Write-Host "[FOUND] Release APK: $($apkAsset.name) ($([math]::Round($apkAsset.size / 1MB, 2)) MB)"
+          $manifestAsset = $release.assets | Where-Object { $_.name -eq "wol-$env:GITHUB_REF_NAME.json" }
+          if (-not $manifestAsset -or $manifestAsset.size -le 0) {
+            Write-Error "[MANIFEST MISSING] Release version manifest was not uploaded or is empty."
+            exit 1
+          }
+          Write-Host "[FOUND] Release version manifest: $($manifestAsset.name)"
           Write-Host "[SUCCESS] All required release artifacts verified successfully!"
 
       - name: Cleanup Old Tags & Releases

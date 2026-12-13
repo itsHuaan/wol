@@ -41,8 +41,9 @@ abstract class LocalStorage {
 class FileLocalStorage extends LocalStorage {
   FileLocalStorage({Directory? directory}) : _explicitDirectory = directory;
 
-  static const MethodChannel _androidStorageChannel =
-      MethodChannel('com.example.wol/storage');
+  static const MethodChannel _androidStorageChannel = MethodChannel(
+    'com.itshuaan.wol/storage',
+  );
 
   final Directory? _explicitDirectory;
   Directory? _cachedDirectory;
@@ -58,7 +59,9 @@ class FileLocalStorage extends LocalStorage {
     Directory? target;
     if (Platform.isAndroid) {
       try {
-        final path = await _androidStorageChannel.invokeMethod<String>('getFilesDir');
+        final path = await _androidStorageChannel.invokeMethod<String>(
+          'getFilesDir',
+        );
         if (path != null && path.isNotEmpty) {
           target = Directory('$path/wol_data');
         }
@@ -70,13 +73,16 @@ class FileLocalStorage extends LocalStorage {
     }
 
     if (target == null) {
-      final base = Platform.environment['APPDATA'] ??
+      final base =
+          Platform.environment['APPDATA'] ??
           Platform.environment['XDG_DATA_HOME'] ??
           Platform.environment['HOME'];
       if (base != null && base.isNotEmpty) {
         target = Directory('$base${Platform.pathSeparator}wol_client');
       } else {
-        target = Directory('${Directory.systemTemp.path}${Platform.pathSeparator}wol_client');
+        target = Directory(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}wol_client',
+        );
       }
     }
 
