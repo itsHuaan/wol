@@ -13,23 +13,29 @@ abstract class LocalStorage {
 
   Future<Map<String, dynamic>?> readJsonMap(String key) async {
     final raw = await readString(key);
-    if (raw == null || raw.trim().isEmpty) return null;
+    if (raw == null) return null;
     try {
       final decoded = jsonDecode(raw);
-      return decoded is Map<String, dynamic> ? decoded : null;
-    } on FormatException {
-      return null;
+      if (decoded is Map<String, dynamic>) return decoded;
+      throw const FormatException('Stored JSON value is not an object.');
+    } on FormatException catch (error) {
+      throw FormatException(
+        'Stored JSON for "$key" is invalid: ${error.message}',
+      );
     }
   }
 
   Future<List<dynamic>?> readJsonList(String key) async {
     final raw = await readString(key);
-    if (raw == null || raw.trim().isEmpty) return null;
+    if (raw == null) return null;
     try {
       final decoded = jsonDecode(raw);
-      return decoded is List<dynamic> ? decoded : null;
-    } on FormatException {
-      return null;
+      if (decoded is List<dynamic>) return decoded;
+      throw const FormatException('Stored JSON value is not an array.');
+    } on FormatException catch (error) {
+      throw FormatException(
+        'Stored JSON for "$key" is invalid: ${error.message}',
+      );
     }
   }
 
@@ -111,7 +117,20 @@ class FileLocalStorage extends LocalStorage {
   @override
   Future<void> writeString(String key, String value) async {
     final file = await _fileForKey(key);
-    await file.writeAsString(value, flush: true);
+    final temporary = File(
+      '${file.path}.$pid.${DateTime.now().microsecondsSinceEpoch}.tmp',
+    );
+    try {
+      await temporary.writeAsString(value, flush: true);
+      await temporary.rename(file.path);
+    } catch (_) {
+      try {
+        if (await temporary.exists()) await temporary.delete();
+      } on FileSystemException {
+        // Preserve the original write/rename error.
+      }
+      rethrow;
+    }
   }
 
   @override

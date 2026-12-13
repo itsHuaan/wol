@@ -33,11 +33,9 @@ typedef DatagramSocketBinder = Future<RawDatagramSocket> Function(
 /// Native Dart Wake-on-LAN service replicating docs/wake-pc.sh without any
 /// external API, backend service, or shell process execution.
 class WolService {
-  WolService({
-    AddressLookup? lookupAddress,
-    DatagramSocketBinder? bindSocket,
-  })  : _lookupAddress = lookupAddress ?? InternetAddress.lookup,
-        _bindSocket = bindSocket ?? RawDatagramSocket.bind;
+  WolService({AddressLookup? lookupAddress, DatagramSocketBinder? bindSocket})
+    : _lookupAddress = lookupAddress ?? InternetAddress.lookup,
+      _bindSocket = bindSocket ?? RawDatagramSocket.bind;
 
   static const int magicPacketLength = 102;
   static const int _syncStreamLength = 6;
@@ -72,7 +70,9 @@ class WolService {
   }) async {
     var routerApplied = false;
 
-    if (settings.syncArpWithWake) {
+    // Full is an explicit per-device request to synchronize the router. Keep
+    // the legacy global option effective for devices configured before modes.
+    if (device.wakeMode == WakeMode.full || settings.syncArpWithWake) {
       await _applyRouterPortForwarding(settings);
       routerApplied = true;
     }
@@ -128,7 +128,9 @@ class WolService {
       }
 
       var packetsSent = 0;
-      final writeEvents = socket.where((e) => e == RawSocketEvent.write).asBroadcastStream();
+      final writeEvents = socket
+          .where((e) => e == RawSocketEvent.write)
+          .asBroadcastStream();
       for (var i = 0; i < count; i++) {
         socket.writeEventsEnabled = true;
         var sentBytes = socket.send(packet, resolvedAddress, port);
@@ -170,7 +172,16 @@ class WolService {
         e,
       );
     } finally {
-      socket?.close();
+      if (socket != null) {
+        try {
+          socket.writeEventsEnabled = false;
+        } on SocketException {
+          // The socket may already have been closed by the platform.
+        } on StateError {
+          // Ignore a closed socket while still ensuring close() is attempted.
+        }
+        socket.close();
+      }
     }
   }
 
@@ -179,7 +190,10 @@ class WolService {
     if (parsed != null) return parsed;
 
     try {
-      final results = await _lookupAddress(host, type: InternetAddressType.any);
+      final results = await _lookupAddress(
+        host,
+        type: InternetAddressType.any,
+      ).timeout(const Duration(seconds: 8));
       if (results.isEmpty) {
         throw WolException("DNS lookup returned no addresses for '$host'");
       }
@@ -188,6 +202,8 @@ class WolService {
         if (addr.type == InternetAddressType.IPv4) return addr;
       }
       return results.first;
+    } on TimeoutException catch (e) {
+      throw WolException("DNS lookup timed out for '$host'.", e);
     } on SocketException catch (e) {
       throw WolException("Failed to resolve host '$host': ${e.message}", e);
     }
@@ -207,10 +223,18 @@ class WolService {
       );
     }
 
-    final baseUrl = settings.activeRouterHost.trim().replaceAll(RegExp(r'/+$'), '');
-    final rawPath = settings.routerUbusPath.trim().replaceAll(RegExp(r'^/+'), '');
+    final baseUrl = settings.activeRouterHost.trim().replaceAll(
+      RegExp(r'/+$'),
+      '',
+    );
+    final rawPath = settings.routerUbusPath.trim().replaceAll(
+      RegExp(r'^/+'),
+      '',
+    );
     final ubusUri = Uri.parse('$baseUrl/${rawPath.isEmpty ? 'ubus' : rawPath}');
-    final timeout = Duration(seconds: settings.requestTimeoutSeconds.clamp(1, 60));
+    final timeout = Duration(
+      seconds: settings.requestTimeoutSeconds.clamp(1, 60),
+    );
 
     final client = HttpClient()..connectionTimeout = timeout;
     if (settings.routerInsecureTls) {
@@ -346,7 +370,7 @@ class WolService {
       request.write(jsonEncode(payload));
 
       final response = await request.close().timeout(timeout);
-      final body = await utf8.decodeStream(response).timeout(timeout);
+      final body = await _readLimitedBody(response, 16 * 1024).timeout(timeout);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw WolException(
@@ -366,6 +390,19 @@ class WolService {
     } on FormatException catch (e) {
       throw WolException('Router returned invalid JSON.', e);
     }
+  }
+
+  Future<String> _readLimitedBody(
+    HttpClientResponse response,
+    int limit,
+  ) async {
+    final bytes = <int>[];
+    await for (final chunk in response) {
+      final remaining = limit - bytes.length;
+      if (remaining <= 0) break;
+      bytes.addAll(chunk.take(remaining));
+    }
+    return utf8.decode(bytes, allowMalformed: true);
   }
 
   int? _parseRpcStatus(Map<String, dynamic> json) {

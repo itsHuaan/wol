@@ -38,8 +38,9 @@ class AppUpdateService {
     final appInfo = await _platform.invokeMapMethod<String, dynamic>(
       'getAppInfo',
     );
-    if (appInfo == null)
+    if (appInfo == null) {
       throw const FormatException('Could not read app version.');
+    }
 
     final installedVersion = appInfo['versionName']?.toString() ?? '';
     final installedVersionCode = _toInt(appInfo['versionCode']);

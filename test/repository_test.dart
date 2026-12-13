@@ -67,7 +67,8 @@ void main() {
       final repo = SettingsRepository(storage: storage);
       final initial = await repo.loadSettings();
       expect(initial.syncArpWithWake, isFalse);
-      expect(initial.defaultPort, 9);
+      // Fresh external settings match the script's default WOL_PORT.
+      expect(initial.defaultPort, 55559);
 
       await repo.saveSettings(
         initial.copyWith(
@@ -90,5 +91,17 @@ void main() {
       expect(reloaded.routerHost, 'http://192.168.1.1');
       expect(reloaded.routerInsecureTls, isTrue);
     });
+
+    test(
+      'corrupt device JSON is reported without replacing stored data',
+      () async {
+        const corrupt = '[{"name":';
+        await storage.writeString('devices', corrupt);
+        final repo = DeviceRepository(storage: storage);
+
+        await expectLater(repo.loadDevices(), throwsFormatException);
+        expect(await storage.readString('devices'), corrupt);
+      },
+    );
   });
 }

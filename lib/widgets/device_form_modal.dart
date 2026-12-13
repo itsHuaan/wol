@@ -88,6 +88,7 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
 
   bool _showAdvanced = false;
   bool _isLoading = false;
+  late WakeMode _wakeMode;
 
   String? _nameError;
   String? _macError;
@@ -102,9 +103,10 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
   void initState() {
     super.initState();
     final d = widget.initialDevice;
+    _wakeMode = d?.wakeMode ?? widget.settings.defaultWakeMode;
     final discoveredIp = widget.prefillDiscoveredIp?.trim();
-    final initialHost = d?.host ??
-        (widget.prefillHost ?? discoveredIp ?? 'itshuaan.ddns.net');
+    final initialHost =
+        d?.host ?? (widget.prefillHost ?? discoveredIp ?? 'itshuaan.ddns.net');
 
     _nameController = TextEditingController(text: d?.name ?? '');
     _macController = TextEditingController(
@@ -122,12 +124,9 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
     );
 
     // Expand advanced automatically if editing a device with non-default options.
-    if (d != null &&
-        (d.packetCount > 1 ||
-            d.internalPort != null)) {
+    if (d != null && (d.packetCount > 1 || d.internalPort != null)) {
       _showAdvanced = true;
     }
-
   }
 
   @override
@@ -155,7 +154,9 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
     }
     setState(() {
       _macController.text = formatted;
-      _macError = validateMac(formatted) ? null : 'Enter 12 hex characters (XX:XX:XX:XX:XX:XX)';
+      _macError = validateMac(formatted)
+          ? null
+          : 'Enter 12 hex characters (XX:XX:XX:XX:XX:XX)';
     });
   }
 
@@ -163,14 +164,19 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
     final name = _nameController.text.trim();
     final mac = _macController.text.trim();
     final rawHost = _hostController.text.trim();
-    final host = rawHost.isEmpty ? 'itshuaan.ddns.net' : normalizeHostInput(rawHost);
+    final host = rawHost.isEmpty
+        ? 'itshuaan.ddns.net'
+        : normalizeHostInput(rawHost);
 
     final rawPort = _portController.text.trim();
-    final port = rawPort.isEmpty ? widget.settings.defaultPort : int.tryParse(rawPort);
+    final port = rawPort.isEmpty
+        ? widget.settings.defaultPort
+        : int.tryParse(rawPort);
 
     final rawInternalPort = _internalPortController.text.trim();
-    final internalPort =
-        rawInternalPort.isEmpty ? null : int.tryParse(rawInternalPort);
+    final internalPort = rawInternalPort.isEmpty
+        ? null
+        : int.tryParse(rawInternalPort);
 
     final rawCount = _countController.text.trim();
     final count = rawCount.isEmpty ? 1 : int.tryParse(rawCount);
@@ -182,15 +188,14 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
     final hostErr = !validateHost(host)
         ? 'Enter a valid IP address or hostname'
         : null;
-    final portErr = !validatePort(port)
-        ? 'Port must be 1–65535'
+    final portErr = !validatePort(port) ? 'Port must be 1–65535' : null;
+    final countErr = !validatePacketCount(count)
+        ? 'Packet count must be 1–100'
         : null;
-    final countErr =
-        !validatePacketCount(count) ? 'Packet count must be 1–100' : null;
     final internalPortErr =
         (rawInternalPort.isNotEmpty && !validatePort(internalPort))
-            ? 'Port must be 1–65535'
-            : null;
+        ? 'Port must be 1–65535'
+        : null;
 
     setState(() {
       _nameError = nameErr;
@@ -223,7 +228,7 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
           port: port!,
           internalPort: internalPort,
           packetCount: count!,
-          wakeMode: WakeMode.magic,
+          wakeMode: _wakeMode,
         ),
       );
       if (mounted) Navigator.of(context).pop();
@@ -241,6 +246,8 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
     final discoveredIp = widget.prefillDiscoveredIp?.trim();
 
     final advancedSummaryParts = <String>[
+      if (_internalPortController.text.trim().isNotEmpty)
+        'LAN ${_internalPortController.text.trim()}',
       if (_countController.text.trim() != '1' &&
           _countController.text.trim().isNotEmpty)
         '${_countController.text.trim()}x packets',
@@ -282,7 +289,7 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Selected device address: $discoveredIp. The network mode toggle chooses whether wake uses the LAN broadcast or the external host.',
+                              'Discovered device address: $discoveredIp. Choose the wake destination in the Host field; network mode selects the router profile.',
                               style: AppTypography.sans(
                                 fontSize: 12,
                                 color: AppColors.ash300,
@@ -312,8 +319,7 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
                     controller: _macController,
                     label: 'MAC Address',
                     placeholder: '00:11:22:33:44:55',
-                    helperText:
-                        'Paste or type hex characters — colons are added automatically.',
+                    helperText: 'Paste or type hex characters — colons are added automatically.',
                     monospace: true,
                     maxLength: 17,
                     error: _macError,
@@ -338,51 +344,64 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: WolInput(
-                          controller: _hostController,
-                          label: 'Device IP or Hostname',
-                          placeholder: '192.168.1.50 or host.ddns.net',
-                          monospace: true,
-                          error: _hostError,
-                          textInputAction: TextInputAction.next,
-                          onChanged: (_) {
-                            if (_hostError != null) {
-                              setState(() => _hostError = null);
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: WolInput(
-                          controller: _portController,
-                          label: 'UDP Port',
-                          placeholder: widget.settings.defaultPort.toString(),
-                          monospace: true,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final hostField = WolInput(
+                        controller: _hostController,
+                        label: 'Device IP or Hostname',
+                        placeholder: '192.168.1.50 or host.ddns.net',
+                        monospace: true,
+                        error: _hostError,
+                        textInputAction: TextInputAction.next,
+                        onChanged: (_) {
+                          if (_hostError != null) {
+                            setState(() => _hostError = null);
+                          }
+                        },
+                      );
+                      final portField = WolInput(
+                        controller: _portController,
+                        label: 'UDP Port',
+                        placeholder: widget.settings.defaultPort.toString(),
+                        monospace: true,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        error: _portError,
+                        onChanged: (_) {
+                          if (_portError != null) {
+                            setState(() => _portError = null);
+                          }
+                        },
+                      );
+                      if (constraints.maxWidth < 400) {
+                        return Column(
+                          children: [
+                            hostField,
+                            const SizedBox(height: 12),
+                            portField,
                           ],
-                          error: _portError,
-                          onChanged: (_) {
-                            if (_portError != null) {
-                              setState(() => _portError = null);
-                            }
-                          },
-                        ),
-                      ),
-                    ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 3, child: hostField),
+                          const SizedBox(width: 12),
+                          Expanded(child: portField),
+                        ],
+                      );
+                    },
                   ),
                   if (discoveredIp != null) ...[
                     const SizedBox(height: 8),
                     Text(
                       'Discovered address: $discoveredIp',
-                      style: AppTypography.sans(fontSize: 11, color: AppColors.ash500),
+                      style: AppTypography.sans(
+                        fontSize: 11,
+                        color: AppColors.ash500,
+                      ),
                     ),
                   ],
 
@@ -443,6 +462,36 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Text('Wake Mode', style: AppTypography.eyebrow),
+                          const SizedBox(height: 6),
+                          DropdownButtonFormField<WakeMode>(
+                            initialValue: _wakeMode,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              filled: true,
+                              fillColor: AppColors.graphite900,
+                              border: OutlineInputBorder(),
+                            ),
+                            dropdownColor: AppColors.graphite850,
+                            items: const [
+                              DropdownMenuItem(
+                                value: WakeMode.magic,
+                                child: Text('Magic packet only'),
+                              ),
+                              DropdownMenuItem(
+                                value: WakeMode.full,
+                                child: Text('Router sync + magic packet'),
+                              ),
+                            ],
+                            onChanged: _isLoading
+                                ? null
+                                : (mode) {
+                                    if (mode != null) {
+                                      setState(() => _wakeMode = mode);
+                                    }
+                                  },
+                          ),
+                          const SizedBox(height: 14),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -459,9 +508,7 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
                                   ],
                                   error: _countError,
                                   onChanged: (_) {
-                                    if (_countError != null) {
-                                      setState(() => _countError = null);
-                                    }
+                                    setState(() => _countError = null);
                                   },
                                 ),
                               ),
@@ -479,9 +526,7 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
                                   ],
                                   error: _internalPortError,
                                   onChanged: (_) {
-                                    if (_internalPortError != null) {
-                                      setState(() => _internalPortError = null);
-                                    }
+                                    setState(() => _internalPortError = null);
                                   },
                                 ),
                               ),
@@ -499,7 +544,9 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
             children: [
               WolButton(
                 variant: WolButtonVariant.ghost,
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: _isLoading
+                    ? null
+                    : () => Navigator.of(context).pop(),
                 child: const Text('Cancel'),
               ),
               WolButton(
@@ -514,4 +561,3 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
     );
   }
 }
-

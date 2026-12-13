@@ -16,18 +16,13 @@ Future<void> showSettingsModal({
   await showWolModal<void>(
     context: context,
     barrierLabel: 'Close settings',
-    builder: (_) => _SettingsDialog(
-      initialSettings: initialSettings,
-      onSave: onSave,
-    ),
+    builder: (_) =>
+        _SettingsDialog(initialSettings: initialSettings, onSave: onSave),
   );
 }
 
 class _SettingsDialog extends StatefulWidget {
-  const _SettingsDialog({
-    required this.initialSettings,
-    required this.onSave,
-  });
+  const _SettingsDialog({required this.initialSettings, required this.onSave});
 
   final AppSettings initialSettings;
   final Future<void> Function(AppSettings updated) onSave;
@@ -42,6 +37,12 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   late bool _routerInsecureTls;
   late bool _showRouterSection;
   bool _isSaving = false;
+  late String _lanRouterHost;
+  late String _lanRouterUser;
+  late String _lanRouterPassword;
+  late String _wanRouterHost;
+  late String _wanRouterUser;
+  late String _wanRouterPassword;
 
   late final TextEditingController _defaultPortController;
   late final TextEditingController _defaultCountController;
@@ -55,6 +56,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   String? _countError;
   String? _timeoutError;
   String? _routerHostError;
+  String? _saveError;
 
   @override
   void initState() {
@@ -64,17 +66,26 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     _internalNetwork = s.internalNetwork;
     _routerInsecureTls = s.routerInsecureTls;
     _showRouterSection = s.syncArpWithWake;
+    _lanRouterHost = s.internalRouterHost;
+    _lanRouterUser = s.internalRouterUser;
+    _lanRouterPassword = s.internalRouterPassword;
+    _wanRouterHost = s.routerHost;
+    _wanRouterUser = s.routerUser;
+    _wanRouterPassword = s.routerPassword;
 
-    _defaultPortController =
-        TextEditingController(text: s.defaultPort.toString());
-    _defaultCountController =
-        TextEditingController(text: s.defaultPacketCount.toString());
+    _defaultPortController = TextEditingController(
+      text: s.defaultPort.toString(),
+    );
+    _defaultCountController = TextEditingController(
+      text: s.defaultPacketCount.toString(),
+    );
     _routerHostController = TextEditingController(text: s.activeRouterHost);
     _ubusPathController = TextEditingController(text: s.routerUbusPath);
     _routerUserController = TextEditingController(text: s.activeRouterUser);
     _routerPassController = TextEditingController(text: s.activeRouterPassword);
-    _timeoutController =
-        TextEditingController(text: s.requestTimeoutSeconds.toString());
+    _timeoutController = TextEditingController(
+      text: s.requestTimeoutSeconds.toString(),
+    );
   }
 
   @override
@@ -99,12 +110,12 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     final countErr = !validatePacketCount(parsedCount) ? 'Count 1–100' : null;
     final timeoutErr =
         (parsedTimeout == null || parsedTimeout < 1 || parsedTimeout > 60)
-            ? '1–60s'
-            : null;
+        ? '1–60s'
+        : null;
     final routerHostErr =
         rawRouterHost.isNotEmpty && !isValidRouterUrl(rawRouterHost)
-            ? 'Include http:// or https:// (e.g. http://192.168.1.1)'
-            : null;
+        ? 'Include http:// or https:// (e.g. http://192.168.1.1)'
+        : null;
 
     setState(() {
       _portError = portErr;
@@ -130,20 +141,32 @@ class _SettingsDialogState extends State<_SettingsDialog> {
         internalNetwork: _internalNetwork,
         defaultPort: parsedPort!,
         defaultPacketCount: parsedCount!,
-        routerHost: _internalNetwork ? null : rawRouterHost,
+        routerHost: _internalNetwork ? _wanRouterHost : rawRouterHost,
         routerUbusPath: _ubusPathController.text.trim().isEmpty
             ? '/ubus'
             : _ubusPathController.text.trim(),
-        routerUser: _internalNetwork ? null : _routerUserController.text.trim(),
-        routerPassword: _internalNetwork ? null : _routerPassController.text,
-        internalRouterHost: _internalNetwork ? rawRouterHost : null,
-        internalRouterUser: _internalNetwork ? _routerUserController.text.trim() : null,
-        internalRouterPassword: _internalNetwork ? _routerPassController.text : null,
+        routerUser: _internalNetwork
+            ? _wanRouterUser
+            : _routerUserController.text.trim(),
+        routerPassword: _internalNetwork
+            ? _wanRouterPassword
+            : _routerPassController.text,
+        internalRouterHost: _internalNetwork ? rawRouterHost : _lanRouterHost,
+        internalRouterUser: _internalNetwork
+            ? _routerUserController.text.trim()
+            : _lanRouterUser,
+        internalRouterPassword: _internalNetwork
+            ? _routerPassController.text
+            : _lanRouterPassword,
         routerInsecureTls: _routerInsecureTls,
         requestTimeoutSeconds: parsedTimeout!,
       );
       await widget.onSave(updated);
       if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) {
+        setState(() => _saveError = 'Could not save settings: $error');
+      }
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -162,18 +185,22 @@ class _SettingsDialogState extends State<_SettingsDialog> {
 
   void _selectNetwork(bool internal) {
     if (_internalNetwork == internal) return;
-    final settings = widget.initialSettings;
+    if (_internalNetwork) {
+      _lanRouterHost = _routerHostController.text;
+      _lanRouterUser = _routerUserController.text;
+      _lanRouterPassword = _routerPassController.text;
+    } else {
+      _wanRouterHost = _routerHostController.text;
+      _wanRouterUser = _routerUserController.text;
+      _wanRouterPassword = _routerPassController.text;
+    }
     setState(() {
       _internalNetwork = internal;
-      _routerHostController.text = internal
-          ? settings.internalRouterHost
-          : settings.routerHost;
-      _routerUserController.text = internal
-          ? settings.internalRouterUser
-          : settings.routerUser;
+      _routerHostController.text = internal ? _lanRouterHost : _wanRouterHost;
+      _routerUserController.text = internal ? _lanRouterUser : _wanRouterUser;
       _routerPassController.text = internal
-          ? settings.internalRouterPassword
-          : settings.routerPassword;
+          ? _lanRouterPassword
+          : _wanRouterPassword;
       _routerHostError = null;
     });
   }
@@ -195,25 +222,43 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'CONNECTION MODE',
-                    style: AppTypography.eyebrow,
-                  ),
+                  const Text('CONNECTION MODE', style: AppTypography.eyebrow),
                   const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(child: _SegmentBtn(label: 'Internal · Wi-Fi/LAN', selected: _internalNetwork, onTap: () => _selectNetwork(true))),
-                    const SizedBox(width: 8),
-                    Expanded(child: _SegmentBtn(label: 'External · Internet', selected: !_internalNetwork, onTap: () => _selectNetwork(false))),
-                  ]),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SegmentBtn(
+                          label: 'Internal · Wi-Fi/LAN',
+                          selected: _internalNetwork,
+                          onTap: () => _selectNetwork(true),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _SegmentBtn(
+                          label: 'External · Internet',
+                          selected: !_internalNetwork,
+                          onTap: () => _selectNetwork(false),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 6),
                   Text(
                     _internalNetwork
-                        ? 'Uses LAN broadcast on 192.168.1.255:9 and the local router.'
+                        ? 'Sends to each device’s saved host and port, using the local router profile.'
                         : 'Uses each device’s saved host and port, plus the external router profile.',
-                    style: AppTypography.sans(fontSize: 12, color: AppColors.ash400, height: 1.4),
+                    style: AppTypography.sans(
+                      fontSize: 12,
+                      color: AppColors.ash400,
+                      height: 1.4,
+                    ),
                   ),
                   const SizedBox(height: 20),
-                  const Text('NEW DEVICE DEFAULTS', style: AppTypography.eyebrow),
+                  const Text(
+                    'NEW DEVICE DEFAULTS',
+                    style: AppTypography.eyebrow,
+                  ),
                   const SizedBox(height: 12),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -303,11 +348,10 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                         _PillSwitch(
                           value: _syncArpWithWake,
                           semanticsLabel: 'Sync ARP Refresh with Wake',
-                          onChanged: (val) =>
-                              setState(() {
-                                _syncArpWithWake = val;
-                                if (val) _showRouterSection = true;
-                              }),
+                          onChanged: (val) => setState(() {
+                            _syncArpWithWake = val;
+                            if (val) _showRouterSection = true;
+                          }),
                         ),
                       ],
                     ),
@@ -320,8 +364,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                   // Collapsible OpenWrt Router Integration section
                   InkWell(
                     borderRadius: BorderRadius.circular(8),
-                    onTap: () =>
-                        setState(() => _showRouterSection = !_showRouterSection),
+                    onTap: () => setState(
+                      () => _showRouterSection = !_showRouterSection,
+                    ),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -347,7 +392,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _internalNetwork ? 'INTERNAL ROUTER' : 'EXTERNAL ROUTER',
+                                  _internalNetwork
+                                      ? 'INTERNAL ROUTER'
+                                      : 'EXTERNAL ROUTER',
                                   style: AppTypography.eyebrow,
                                 ),
                                 const SizedBox(height: 2),
@@ -495,11 +542,25 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               ),
             ),
           ),
+          if (_saveError != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _saveError!,
+                  style: AppTypography.sans(
+                    fontSize: 12,
+                    color: AppColors.alarm400,
+                  ),
+                ),
+              ),
+            ),
           WolModalFooter(
             children: [
               WolButton(
                 variant: WolButtonVariant.ghost,
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
                 child: const Text('Cancel'),
               ),
               WolButton(

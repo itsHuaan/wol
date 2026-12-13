@@ -7,11 +7,7 @@ import '../theme/app_theme.dart';
 enum ToastType { success, error, info }
 
 class ToastMessage {
-  ToastMessage({
-    required this.id,
-    required this.message,
-    required this.type,
-  });
+  ToastMessage({required this.id, required this.message, required this.type});
 
   final int id;
   final String message;
@@ -20,11 +16,16 @@ class ToastMessage {
 
 class ToastController extends ChangeNotifier {
   final List<ToastMessage> _toasts = [];
+  final Map<int, Timer> _timers = {};
   int _nextId = 0;
+  bool _disposed = false;
 
   List<ToastMessage> get toasts => List.unmodifiable(_toasts);
 
-  void success(String message, {Duration duration = const Duration(seconds: 4)}) {
+  void success(
+    String message, {
+    Duration duration = const Duration(seconds: 4),
+  }) {
     _show(message, ToastType.success, duration: duration);
   }
 
@@ -36,29 +37,39 @@ class ToastController extends ChangeNotifier {
     _show(message, ToastType.info, duration: duration);
   }
 
-  void _show(
-    String message,
-    ToastType type, {
-    required Duration duration,
-  }) {
+  void _show(String message, ToastType type, {required Duration duration}) {
+    if (_disposed) return;
     final toast = ToastMessage(id: ++_nextId, message: message, type: type);
     _toasts.add(toast);
     if (_toasts.length > 4) {
-      _toasts.removeAt(0);
+      final removed = _toasts.removeAt(0);
+      _timers.remove(removed.id)?.cancel();
     }
     notifyListeners();
 
-    Timer(duration, () {
+    _timers[toast.id] = Timer(duration, () {
+      _timers.remove(toast.id);
       dismiss(toast.id);
     });
   }
 
   void dismiss(int id) {
+    _timers.remove(id)?.cancel();
     final before = _toasts.length;
     _toasts.removeWhere((t) => t.id == id);
     if (_toasts.length != before) {
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    for (final timer in _timers.values) {
+      timer.cancel();
+    }
+    _timers.clear();
+    super.dispose();
   }
 }
 
@@ -119,11 +130,7 @@ class ToastOverlay extends StatelessWidget {
 }
 
 class _ToastCard extends StatelessWidget {
-  const _ToastCard({
-    super.key,
-    required this.toast,
-    required this.onDismiss,
-  });
+  const _ToastCard({super.key, required this.toast, required this.onDismiss});
 
   final ToastMessage toast;
   final VoidCallback onDismiss;

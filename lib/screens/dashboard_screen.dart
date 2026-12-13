@@ -408,35 +408,58 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   ],
                                 ),
                               ),
-                              SizedBox(
-                                height: 32,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: _toggleNetworkMode,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.busbar500.withValues(
-                                        alpha: 0.12,
-                                      ),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: AppColors.busbar500.withValues(
-                                          alpha: 0.45,
+                              Tooltip(
+                                message: _settings.internalNetwork
+                                    ? 'Internal LAN router profile'
+                                    : 'External internet router profile',
+                                child: Semantics(
+                                  button: true,
+                                  label: 'Network mode',
+                                  value: _settings.internalNetwork
+                                      ? 'LAN'
+                                      : 'External',
+                                  child: SizedBox(
+                                    height: 32,
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: _toggleNetworkMode,
+                                        child: Container(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: width < 360 ? 4 : 10,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.busbar500
+                                                .withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                            border: Border.all(
+                                              color: AppColors.busbar500
+                                                  .withValues(alpha: 0.45),
+                                            ),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            _settings.internalNetwork
+                                                ? (width < 480
+                                                      ? 'LAN'
+                                                      : 'INTERNAL · LAN')
+                                                : (width < 480
+                                                      ? (width < 360
+                                                            ? 'EXT'
+                                                            : 'EXTERNAL')
+                                                      : 'EXTERNAL · INTERNET'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTypography.sans(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.busbar400,
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      _settings.internalNetwork
-                                          ? 'INTERNAL · LAN'
-                                          : 'EXTERNAL · INTERNET',
-                                      style: AppTypography.sans(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.busbar400,
                                       ),
                                     ),
                                   ),
@@ -444,7 +467,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                               ),
                               const SizedBox(width: 4),
                               SizedBox(
-                                width: 44,
+                                width: width < 360 ? 32 : 44,
                                 height: 44,
                                 child: IconButton(
                                   padding: EdgeInsets.zero,
@@ -458,52 +481,63 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 ),
                               ),
                               SizedBox(
-                                width: 44,
+                                width: width < 360 ? 32 : 44,
                                 height: 44,
-                                child: PopupMenuButton<String>(
-                                  tooltip: 'Settings and updates',
-                                  onSelected: (value) {
-                                    if (value == 'settings') {
-                                      _openSettingsModal();
-                                    } else if (value == 'updates') {
-                                      _checkForAppUpdates();
-                                    }
-                                  },
-                                  itemBuilder: (context) => [
-                                    if (Platform.isAndroid)
-                                      const PopupMenuItem(
-                                        value: 'updates',
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              Icons.system_update_alt,
-                                              size: 18,
+                                child: Platform.isAndroid
+                                    ? PopupMenuButton<String>(
+                                        tooltip: 'Settings and updates',
+                                        onSelected: (value) {
+                                          if (value == 'settings') {
+                                            _openSettingsModal();
+                                          } else if (value == 'updates') {
+                                            _checkForAppUpdates();
+                                          }
+                                        },
+                                        itemBuilder: (context) => [
+                                          if (Platform.isAndroid)
+                                            const PopupMenuItem(
+                                              value: 'updates',
+                                              child: Row(
+                                                children: [
+                                                  Icon(
+                                                    Icons.system_update_alt,
+                                                    size: 18,
+                                                  ),
+                                                  SizedBox(width: 10),
+                                                  Text('Check for updates'),
+                                                ],
+                                              ),
                                             ),
-                                            SizedBox(width: 10),
-                                            Text('Check for updates'),
-                                          ],
+                                          const PopupMenuItem(
+                                            value: 'settings',
+                                            child: Row(
+                                              children: [
+                                                Icon(
+                                                  Icons.settings_outlined,
+                                                  size: 18,
+                                                ),
+                                                SizedBox(width: 10),
+                                                Text('Settings'),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                        child: const Icon(
+                                          Icons.settings_outlined,
+                                          size: 20,
+                                          color: AppColors.ash400,
+                                        ),
+                                      )
+                                    : IconButton(
+                                        tooltip: 'Settings',
+                                        padding: EdgeInsets.zero,
+                                        onPressed: _openSettingsModal,
+                                        icon: const Icon(
+                                          Icons.settings_outlined,
+                                          size: 20,
+                                          color: AppColors.ash400,
                                         ),
                                       ),
-                                    const PopupMenuItem(
-                                      value: 'settings',
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.settings_outlined,
-                                            size: 18,
-                                          ),
-                                          SizedBox(width: 10),
-                                          Text('Settings'),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  child: const Icon(
-                                    Icons.settings_outlined,
-                                    size: 20,
-                                    color: AppColors.ash400,
-                                  ),
-                                ),
                               ),
                             ],
                           ),
@@ -515,59 +549,77 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
 
               Expanded(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1536),
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              mainHorizontalPadding,
-                              12,
-                              mainHorizontalPadding,
-                              8,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _buildSectionHeader(),
-                                SizedBox(height: isMd ? 16 : 10),
-                                Expanded(
-                                  child: _buildBody(
-                                    isMd: isMd,
-                                    isLg: isLg,
-                                    isXl: isXl,
+                child: LayoutBuilder(
+                  builder: (context, bodyConstraints) {
+                    final needsScroll = bodyConstraints.maxHeight < 480;
+                    final content = SizedBox(
+                      height: needsScroll ? 540 : null,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 1536,
+                                ),
+                                child: Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    mainHorizontalPadding,
+                                    12,
+                                    mainHorizontalPadding,
+                                    8,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _buildSectionHeader(),
+                                      SizedBox(height: isMd ? 16 : 10),
+                                      Expanded(
+                                        child: _buildBody(
+                                          isMd: isMd,
+                                          isLg: isLg,
+                                          isXl: isXl,
+                                          shortWindow:
+                                              constraints.maxHeight < 480,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (!_settings.syncArpWithWake)
-                      SafeArea(
-                        top: false,
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1536),
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                mainHorizontalPadding,
-                                8,
-                                mainHorizontalPadding,
-                                12,
-                              ),
-                              child: ArpRefreshBar(
-                                onRefresh: _handleRefreshArpFooter,
-                                lastRefreshedAt: _settings.lastArpRefresh,
                               ),
                             ),
                           ),
-                        ),
+                          if (!_settings.syncArpWithWake)
+                            SafeArea(
+                              top: false,
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 1536,
+                                  ),
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      mainHorizontalPadding,
+                                      8,
+                                      mainHorizontalPadding,
+                                      12,
+                                    ),
+                                    child: ArpRefreshBar(
+                                      onRefresh: _handleRefreshArpFooter,
+                                      lastRefreshedAt: _settings.lastArpRefresh,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
+                    );
+                    return needsScroll
+                        ? SingleChildScrollView(child: content)
+                        : content;
+                  },
                 ),
               ),
             ],
@@ -684,6 +736,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     required bool isMd,
     required bool isLg,
     required bool isXl,
+    required bool shortWindow,
   }) {
     if (_isLoading) {
       final cols = isXl ? 4 : (isLg ? 3 : (isMd ? 2 : 1));
@@ -825,12 +878,18 @@ class _DashboardScreenState extends State<DashboardScreen>
     final visibleDevices = _devices;
 
     if (!isMd) {
-      return MobileWakeView(
+      final wakeView = MobileWakeView(
         devices: visibleDevices,
         onWake: _handleWakeDevice,
         onEdit: _openEditModal,
         onDelete: _confirmDeleteDevice,
       );
+      if (shortWindow) {
+        return SingleChildScrollView(
+          child: SizedBox(height: 340, child: wakeView),
+        );
+      }
+      return wakeView;
     }
 
     final cols = isXl ? 4 : (isLg ? 3 : (isMd ? 2 : 1));

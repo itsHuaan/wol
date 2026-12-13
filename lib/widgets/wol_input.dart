@@ -76,23 +76,20 @@ class _WolInputState extends State<WolInput> {
     final borderColor = hasError
         ? AppColors.alarm500
         : _hasFocus
-            ? AppColors.busbar500.withValues(alpha: 0.6)
-            : AppColors.graphite700;
+        ? AppColors.busbar500.withValues(alpha: 0.6)
+        : AppColors.graphite700;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         if (widget.label != null) ...[
-          Text(
-            widget.label!.toUpperCase(),
-            style: AppTypography.eyebrow,
-          ),
+          Text(widget.label!.toUpperCase(), style: AppTypography.eyebrow),
           const SizedBox(height: 6),
         ],
         AnimatedContainer(
           duration: const Duration(milliseconds: 120),
-          height: 40,
+          constraints: const BoxConstraints(minHeight: 40),
           decoration: BoxDecoration(
             color: AppColors.graphite900.withValues(alpha: 0.7),
             borderRadius: BorderRadius.circular(8),
@@ -100,8 +97,9 @@ class _WolInputState extends State<WolInput> {
             boxShadow: _hasFocus
                 ? [
                     BoxShadow(
-                      color: (hasError ? AppColors.alarm500 : AppColors.busbar500)
-                          .withValues(alpha: 0.25),
+                      color:
+                          (hasError ? AppColors.alarm500 : AppColors.busbar500)
+                              .withValues(alpha: 0.25),
                       blurRadius: 0,
                       spreadRadius: 2,
                     ),
@@ -129,7 +127,10 @@ class _WolInputState extends State<WolInput> {
                   onSubmitted: widget.onSubmitted,
                   style: useMono
                       ? AppTypography.mono(fontSize: 14, color: AppColors.frost)
-                      : AppTypography.sans(fontSize: 14, color: AppColors.frost),
+                      : AppTypography.sans(
+                          fontSize: 14,
+                          color: AppColors.frost,
+                        ),
                   decoration: InputDecoration(
                     isDense: true,
                     counterText: '',
@@ -154,7 +155,8 @@ class _WolInputState extends State<WolInput> {
               if (widget.suffix != null) widget.suffix!,
               if (widget.obscureText)
                 IconButton(
-                  onPressed: () => setState(() => _showPassword = !_showPassword),
+                  onPressed: () =>
+                      setState(() => _showPassword = !_showPassword),
                   tooltip: _showPassword ? 'Hide password' : 'Show password',
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
@@ -176,7 +178,8 @@ class _WolInputState extends State<WolInput> {
             widget.error!,
             style: AppTypography.mono(fontSize: 12, color: AppColors.alarm400),
           ),
-        ] else if (widget.helperText != null && widget.helperText!.isNotEmpty) ...[
+        ] else if (widget.helperText != null &&
+            widget.helperText!.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
             widget.helperText!,
