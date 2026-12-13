@@ -1,0 +1,206 @@
+name: Release Pipeline
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Release Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Verify Tag Ancestry (Main Branch Protection)
+        shell: pwsh
+        run: |
+          Write-Host "Fetching latest main branch history and tags from origin..."
+          git fetch origin main --tags
+
+          $tagRef = "refs/tags/$env:GITHUB_REF_NAME"
+          $tagCommit = git rev-parse "$tagRef^{commit}"
+          Write-Host "Pushed tag: $env:GITHUB_REF_NAME resolves to commit: $tagCommit"
+
+          $mainCommit = git rev-parse "origin/main^{commit}"
+          Write-Host "origin/main resolves to commit: $mainCommit"
+
+          git merge-base --is-ancestor $tagCommit origin/main
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Release denied: Git tag '$env:GITHUB_REF_NAME' (commit $tagCommit) does not belong to origin/main branch history."
+            exit 1
+          }
+          Write-Host "[PASSED] Tag commit $tagCommit is an ancestor of origin/main."
+
+      - name: Validate Tag Format & Extract Version
+        id: extract_version
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
+            Write-Error "[INVALID TAG] Tag '$tag' does not strictly match 'vMAJOR.MINOR.PATCH' (e.g., v0.0.1). Release aborted."
+            exit 1
+          }
+          $version = $tag.Substring(1)
+          $buildNumber = (git rev-list --count "$tag^{commit}").Trim()
+
+          Write-Host "[PASSED] Valid release tag '$tag'. Version: $version+$buildNumber"
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "build_number=$buildNumber" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Validate Android Signing Credentials
+        shell: pwsh
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:KEYSTORE_B64) -or
+              [string]::IsNullOrWhiteSpace($env:STORE_PASS) -or
+              [string]::IsNullOrWhiteSpace($env:KEY_PASS) -or
+              [string]::IsNullOrWhiteSpace($env:KEY_ALIAS)) {
+            Write-Error "[ERROR] Missing one or more Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD, ANDROID_KEY_ALIAS)."
+            exit 1
+          }
+          Write-Host "[PASSED] Android signing secrets are present."
+
+      - name: Check for Existing Release
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $headers = @{
+            "Authorization" = "Bearer $env:GITHUB_TOKEN"
+            "Accept" = "application/vnd.github+json"
+            "User-Agent" = "GitHub-Actions-Release-Check"
+          }
+          $existing = $null
+          try {
+            $existing = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$env:GITHUB_REF_NAME" -Headers $headers -ErrorAction Stop
+          } catch {
+            $statusCode = [int]$_.Exception.Response.StatusCode
+            if ($statusCode -ne 404) { throw }
+          }
+          if ($existing -and -not $existing.draft) {
+            throw "[ERROR] Release for tag '$env:GITHUB_REF_NAME' already exists and is published. Cannot overwrite existing release."
+          }
+          Write-Host "[PASSED] No published release found for '$env:GITHUB_REF_NAME'. Proceeding with build."
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Decode Keystore & Configure key.properties
+        shell: pwsh
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          [IO.File]::WriteAllBytes("$PWD/android/app/upload-keystore.jks", [Convert]::FromBase64String($env:KEYSTORE_B64))
+          @"
+          storePassword=$env:STORE_PASS
+          keyPassword=$env:KEY_PASS
+          keyAlias=$env:KEY_ALIAS
+          storeFile=upload-keystore.jks
+          "@ | Out-File -FilePath "android/key.properties" -Encoding ascii
+
+      - name: Synchronize pubspec.yaml Version
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.extract_version.outputs.version }}+${{ steps.extract_version.outputs.build_number }}"
+          $pubspec = Get-Content "pubspec.yaml" -Raw
+          $pubspec = $pubspec -replace '(?m)^version:\s*.*$', "version: $ver"
+          Set-Content "pubspec.yaml" -Value $pubspec -NoNewline
+          Write-Host "[PASSED] Updated pubspec.yaml to version: $ver"
+
+      - name: Install Dependencies & Build Release APK
+        run: |
+          flutter pub get
+          flutter build apk --release --build-name=${{ steps.extract_version.outputs.version }} --build-number=${{ steps.extract_version.outputs.build_number }}
+          cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/wol-${{ steps.extract_version.outputs.tag }}.apk"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body: |
+            ## WoL ${{ steps.extract_version.outputs.version }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
+          files: |
+            build/app/outputs/flutter-apk/wol-${{ steps.extract_version.outputs.tag }}.apk
+
+      - name: Verify Uploaded Release Assets
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $headers = @{
+            "Authorization" = "Bearer $env:GITHUB_TOKEN"
+            "Accept" = "application/vnd.github+json"
+            "User-Agent" = "GitHub-Actions-Release-Verification"
+          }
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$env:GITHUB_REF_NAME" -Headers $headers
+          $assetNames = @($release.assets | ForEach-Object { $_.name })
+          Write-Host "Uploaded release assets ($($assetNames.Count)): $($assetNames -join ', ')"
+
+          $apkAsset = $release.assets | Where-Object { $_.name -like "*.apk" }
+          if (-not $apkAsset -or $apkAsset.size -le 0) {
+            Write-Error "[ASSET MISSING] Signed Android APK was not uploaded or is empty."
+            exit 1
+          }
+          Write-Host "[FOUND] Release APK: $($apkAsset.name) ($([math]::Round($apkAsset.size / 1MB, 2)) MB)"
+          Write-Host "[SUCCESS] All required release artifacts verified successfully!"
+
+      - name: Cleanup Old Tags & Releases
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $allTags = @(git tag -l "v*" --sort=-v:refname | Where-Object { $_ -match '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$' })
+          if ($allTags.Count -gt 3) {
+            $oldTags = $allTags | Select-Object -Skip 3
+            $headers = @{
+              "Authorization" = "Bearer $env:GITHUB_TOKEN"
+              "Accept" = "application/vnd.github+json"
+              "User-Agent" = "GitHub-Actions-Tag-Cleanup"
+            }
+            foreach ($oldTag in $oldTags) {
+              Write-Host "Removing old tag and release: $oldTag"
+              try {
+                $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$oldTag" -Headers $headers -ErrorAction Stop
+                if ($rel.id) {
+                  Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/$($rel.id)" -Headers $headers -ErrorAction SilentlyContinue
+                }
+              } catch {}
+              git push origin ":refs/tags/$oldTag"
+            }
+          }

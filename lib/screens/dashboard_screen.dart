@@ -19,7 +19,6 @@ import '../widgets/settings_modal.dart';
 import '../widgets/toast_overlay.dart';
 import '../widgets/wol_button.dart';
 import '../widgets/wol_help_modal.dart';
-import '../widgets/wol_input.dart';
 
 /// Unified responsive Wake-on-LAN dashboard across mobile and desktop screens.
 class DashboardScreen extends StatefulWidget {
@@ -47,15 +46,12 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<Device> _devices = [];
   AppSettings _settings = const AppSettings();
   bool _isLoading = true;
-  String _searchQuery = '';
 
-  late final TextEditingController _searchController;
   late final AnimationController _skeletonPulseController;
 
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController();
     _skeletonPulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
@@ -65,7 +61,6 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   void dispose() {
-    _searchController.dispose();
     _skeletonPulseController.dispose();
     super.dispose();
   }
@@ -294,22 +289,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     await showWolHelpModal(context: context);
   }
 
-  List<Device> get _filteredDevices {
-    final q = _searchQuery.trim().toLowerCase();
-    if (q.isEmpty) return _devices;
-    final cleanQ = q.replaceAll(RegExp(r'[:-]'), '');
-    return _devices.where((device) {
-      final nameMatch = device.name.toLowerCase().contains(q);
-      final hostMatch = device.host.toLowerCase().contains(q);
-      final macMatch = device.macAddress.toLowerCase().contains(q) ||
-          device.macAddress
-              .replaceAll(RegExp(r'[:-]'), '')
-              .toLowerCase()
-              .contains(cleanQ);
-      return nameMatch || hostMatch || macMatch;
-    }).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -468,12 +447,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _buildSectionHeader(),
-                            if (!_isLoading &&
-                                (_devices.length >= 2 ||
-                                    _searchQuery.isNotEmpty)) ...[
-                              const SizedBox(height: 12),
-                              _buildSearchBar(),
-                            ],
                             SizedBox(height: isMd ? 16 : 10),
                             Expanded(
                               child: _buildBody(
@@ -626,37 +599,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildSearchBar() {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: WolInput(
-        controller: _searchController,
-        placeholder: 'Filter by device name, MAC, or host...',
-        prefix: const Icon(Icons.search, size: 16, color: AppColors.ash500),
-        suffix: _searchQuery.isNotEmpty
-            ? IconButton(
-                tooltip: 'Clear filter',
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 38,
-                  minHeight: 38,
-                ),
-                onPressed: () {
-                  _searchController.clear();
-                  setState(() => _searchQuery = '');
-                },
-                icon: const Icon(
-                  Icons.close,
-                  size: 16,
-                  color: AppColors.ash400,
-                ),
-              )
-            : null,
-        onChanged: (value) => setState(() => _searchQuery = value),
-      ),
-    );
-  }
-
   Widget _buildBody({
     required bool isMd,
     required bool isLg,
@@ -799,44 +741,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       );
     }
 
-    final visibleDevices = _filteredDevices;
-    if (visibleDevices.isEmpty) {
-      return SingleChildScrollView(
-        child: Container(
-        padding: const EdgeInsets.all(32),
-        decoration: BoxDecoration(
-          color: AppColors.graphite900.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.graphite800),
-        ),
-        child: Column(
-          children: [
-            const Icon(Icons.search_off, size: 28, color: AppColors.ash500),
-            const SizedBox(height: 12),
-            Text(
-              'No devices match "$_searchQuery"',
-              textAlign: TextAlign.center,
-              style: AppTypography.sans(
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: AppColors.frost,
-              ),
-            ),
-            const SizedBox(height: 12),
-            WolButton(
-              variant: WolButtonVariant.secondary,
-              size: WolButtonSize.sm,
-              onPressed: () {
-                _searchController.clear();
-                setState(() => _searchQuery = '');
-              },
-              child: const Text('Clear filter'),
-            ),
-          ],
-        ),
-        ),
-      );
-    }
+    final visibleDevices = _devices;
 
     if (!isMd) {
       return MobileWakeView(
