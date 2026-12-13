@@ -1,17 +1,20 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wol/main.dart';
 import 'package:wol/models/app_settings.dart';
 import 'package:wol/models/device.dart';
 import 'package:wol/models/discovered_device.dart';
+import 'package:wol/models/wake_mode.dart';
 import 'package:wol/models/wol_result.dart';
 import 'package:wol/repositories/device_repository.dart';
 import 'package:wol/repositories/local_storage.dart';
 import 'package:wol/repositories/settings_repository.dart';
 import 'package:wol/services/network_discovery_service.dart';
 import 'package:wol/services/wol_service.dart';
+import 'package:wol/widgets/device_card.dart';
 
 class _StubWolService extends WolService {
+  bool shouldFail = false;
   final List<Device> wokenDevices = [];
 
   @override
@@ -19,6 +22,9 @@ class _StubWolService extends WolService {
     Device device, {
     required AppSettings settings,
   }) async {
+    if (shouldFail) {
+      throw const WolException('Simulated network failure');
+    }
     wokenDevices.add(device);
     return WolTransmissionResult(
       macAddress: device.macAddress,
@@ -38,6 +44,18 @@ class _StubWolService extends WolService {
 }
 
 class _StubDiscoveryService extends NetworkDiscoveryService {
+  @override
+  Future<List<LocalSubnetInfo>> getLocalSubnets() async {
+    return const [
+      LocalSubnetInfo(
+        interfaceName: 'eth0',
+        localIp: '192.168.1.10',
+        subnetCidr: '192.168.1.0/24',
+        broadcastIp: '192.168.1.255',
+      ),
+    ];
+  }
+
   @override
   Future<List<DiscoveredDevice>> discoverDevices({bool activeProbe = true}) async {
     return const [
@@ -69,7 +87,7 @@ void main() {
     );
   }
 
-  testWidgets('renders empty state, registers device, and wakes on desktop',
+  testWidgets('renders empty state, adds device, and wakes cleanly on desktop',
       (WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -89,20 +107,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Empty state matches ReactJS Dashboard.jsx
     expect(find.text('WOL'), findsOneWidget);
-    expect(find.text('No devices on the rail'), findsOneWidget);
-    expect(find.text('Register First Device'), findsOneWidget);
-    expect(find.textContaining('arp cache'), findsOneWidget);
+    expect(find.text('No saved devices yet'), findsOneWidget);
+    expect(find.text('Add First Device'), findsOneWidget);
+    expect(find.text('Local network scan'), findsOneWidget);
 
-    // Open Register Device modal
-    await tester.tap(find.text('Register Device'));
+    // Open Add Device modal
+    await tester.tap(find.text('Add Device'));
     await tester.pumpAndSettle();
 
     expect(find.text('New Device'), findsOneWidget);
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'e.g. homelab-nas'),
+      find.widgetWithText(TextField, 'e.g. Office PC or Home NAS'),
       'homelab-nas',
     );
     await tester.enterText(
@@ -113,29 +130,42 @@ void main() {
 
     expect(find.text('D8:5E:D3:99:60:74'), findsOneWidget);
 
-    // Submit form (appears in modal header button)
-    await tester.tap(find.text('Register Device').last);
+    await tester.tap(find.text('Add Device').last);
     await tester.pumpAndSettle();
 
-    // Desktop DeviceCard rendered
     expect(find.text('homelab-nas'), findsOneWidget);
+    expect(find.text('LAN Broadcast · Port 9'), findsOneWidget);
     expect(find.text('D8:5E:D3:99:60:74'), findsOneWidget);
     expect(find.text('255.255.255.255:9'), findsOneWidget);
-    expect(find.text('WAKE'), findsOneWidget);
+    expect(find.text('Not sent yet'), findsOneWidget);
+    expect(find.text('Wake Device'), findsOneWidget);
 
-    // Trigger wake
-    await tester.tap(find.text('WAKE'));
+    // Failed wake must not show "Packet Sent"
+    wolService.shouldFail = true;
+    await tester.tap(find.text('Wake Device'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Packet Sent'), findsNothing);
+    expect(find.textContaining('Simulated network failure'), findsOneWidget);
+
+    // Successful wake updates status and records last wake time
+    wolService.shouldFail = false;
+    await tester.tap(find.text('Wake Device'));
     await tester.pump();
 
     expect(wolService.wokenDevices.length, 1);
-    expect(find.text('SENT'), findsOneWidget);
-    expect(find.textContaining('power state unverified'), findsOneWidget);
+    expect(find.text('Packet Sent'), findsOneWidget);
+    expect(find.text('Just now'), findsOneWidget);
+    expect(
+      find.textContaining('Target power state is not reported by WoL'),
+      findsOneWidget,
+    );
 
     // Advance timers so card resets and toasts dismiss cleanly
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('renders radial MobileWakeView on narrow screen and settings toggle',
+  testWidgets('unified mobile cards, search filter, setup guide, and settings work on narrow screen',
       (WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -146,6 +176,12 @@ void main() {
       name: 'Workstation',
       macAddress: 'D8:5E:D3:99:60:74',
       host: '192.168.1.255',
+      port: 9,
+    );
+    await deviceRepo.addDevice(
+      name: 'Media Server',
+      macAddress: '00:11:22:33:44:55',
+      host: '255.255.255.255',
       port: 9,
     );
     final settingsRepo = SettingsRepository(storage: storage);
@@ -161,36 +197,66 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('TARGET DEVICE'), findsOneWidget);
+    // Both devices are immediately visible with clear Wake buttons
     expect(find.text('Workstation'), findsOneWidget);
-    expect(find.text('STANDBY'), findsOneWidget);
+    expect(find.text('Media Server'), findsOneWidget);
+    expect(find.text('Wake Device'), findsNWidgets(2));
 
-    // Open SettingsModal and toggle Sync ARP Refresh with Wake
-    await tester.tap(find.byIcon(Icons.settings_outlined));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Sync ARP Refresh with Wake'), findsOneWidget);
-    await tester.tap(find.text('Sync ARP Refresh with Wake'));
+    // Filter devices by name
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Filter by device name, MAC, or host...'),
+      'Workstation',
+    );
     await tester.pump();
-    await tester.tap(find.text('Done'));
+    expect(find.widgetWithText(DeviceCard, 'Workstation'), findsOneWidget);
+    expect(find.widgetWithText(DeviceCard, 'Media Server'), findsNothing);
+
+    await tester.tap(find.byTooltip('Clear filter'));
+    await tester.pump();
+    expect(find.text('Media Server'), findsOneWidget);
+
+    // Open Setup Guide
+    await tester.tap(find.byTooltip('Setup Guide'));
+    await tester.pumpAndSettle();
+    expect(find.text('How Wake-on-LAN Works'), findsOneWidget);
+    await tester.tap(find.text('Got it'));
     await tester.pumpAndSettle();
 
-    // Footer ArpRefreshBar should now be hidden
-    expect(find.textContaining('arp cache'), findsNothing);
+    // Settings: toggling and cancelling discards changes
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Auto-scan local network before wake'));
+    await tester.pump();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
 
-    // Tap radial power button
-    await tester.tap(find.byIcon(Icons.power_settings_new));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('TRANSMITTING'), findsOneWidget);
+    // Scroll to footer scan bar — it should still exist after cancelling Settings
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(find.text('Local network scan'), findsOneWidget);
 
-    await tester.pump(const Duration(milliseconds: 1600));
-    expect(find.text('PACKET SENT'), findsOneWidget);
+    // Settings: toggling and saving hides manual scan bar
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Auto-scan local network before wake'));
+    await tester.pump();
+    await tester.tap(find.text('Save Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Local network scan'), findsNothing);
+
+    // Scroll back up to wake Workstation on mobile
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wake Device').first);
+    await tester.pump();
     expect(wolService.wokenDevices.length, 1);
+    expect(wolService.wokenDevices.first.name, 'Workstation');
 
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('DiscoverModal pre-fills DeviceFormModal and ConfirmDialog deletes',
+  testWidgets('DiscoverModal suggests subnet broadcast and ConfirmDialog deletes',
       (WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -208,31 +274,33 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Open Discover Devices modal
-    await tester.tap(find.text('Discover Devices'));
+    // Open Scan LAN modal
+    await tester.tap(find.text('Scan LAN'));
     await tester.pumpAndSettle();
 
+    expect(find.text('LOCAL NETWORK SCAN'), findsOneWidget);
     expect(find.text('192.168.1.50'), findsOneWidget);
     expect(find.textContaining('AA:BB:CC:DD:EE:FF'), findsOneWidget);
 
     await tester.tap(find.text('Select'));
     await tester.pumpAndSettle();
 
-    // DeviceFormModal opens pre-filled with discovered IP and MAC
+    // DeviceFormModal opens pre-filled with MAC and recommended subnet broadcast
     expect(find.text('New Device'), findsOneWidget);
     expect(find.text('AA:BB:CC:DD:EE:FF'), findsOneWidget);
-    expect(find.text('192.168.1.50'), findsOneWidget);
+    expect(find.text('192.168.1.255'), findsOneWidget);
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'e.g. homelab-nas'),
+      find.widgetWithText(TextField, 'e.g. Office PC or Home NAS'),
       'lab-node',
     );
-    await tester.tap(find.text('Register Device').last);
+    await tester.tap(find.text('Add Device').last);
     await tester.pumpAndSettle();
 
     expect(find.text('lab-node'), findsOneWidget);
+    expect(find.text('192.168.1.255:9'), findsOneWidget);
 
-    // Delete via DeviceCard 3-dot menu + ConfirmDialog
+    // Delete via DeviceCard menu + ConfirmDialog
     await tester.tap(find.byIcon(Icons.more_vert));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
@@ -242,7 +310,7 @@ void main() {
     await tester.tap(find.text('Delete').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('No devices on the rail'), findsOneWidget);
+    expect(find.text('No saved devices yet'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 6));
   });
@@ -258,6 +326,8 @@ void main() {
       macAddress: 'D8:5E:D3:99:60:74',
       host: '192.168.1.255',
       port: 9,
+      packetCount: 3,
+      wakeMode: WakeMode.full,
     );
     await deviceRepo.addDevice(
       name: 'NAS',
@@ -278,30 +348,25 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Sweep through minimum, small, sm(640), md(768), lg(1024), xl(1280), maximized(1920),
-    // and back down continuously with mid-animation frame pumps.
     const sizes = <Size>[
-      Size(260, 320), // minimum
-      Size(390, 600), // small
-      Size(635, 700), // just below sm
-      Size(640, 700), // at sm breakpoint (triggers WolButton icon -> normal)
-      Size(645, 700),
-      Size(638, 700), // back below sm mid-animation
-      Size(767, 720), // just below md (MobileWakeView)
-      Size(768, 720), // at md breakpoint (2-col DeviceCard grid)
-      Size(1024, 768), // lg (3-col)
-      Size(1280, 800), // normal / xl (4-col)
-      Size(1920, 1080), // maximized
-      // Continuous vertical shrinking & expansion
+      Size(260, 320),
+      Size(390, 600),
+      Size(479, 700),
+      Size(480, 700),
+      Size(679, 720),
+      Size(680, 720),
+      Size(1024, 768),
+      Size(1280, 800),
+      Size(1920, 1080),
       Size(1280, 600),
       Size(1280, 400),
       Size(1280, 260),
       Size(1280, 900),
-      // Sweep back down to mobile
       Size(900, 700),
       Size(700, 700),
       Size(500, 700),
       Size(320, 480),
+      Size(260, 320),
     ];
 
     for (final size in sizes) {
@@ -311,9 +376,9 @@ void main() {
     }
 
     await tester.pumpAndSettle();
-    expect(find.text('TARGET DEVICE'), findsOneWidget);
+    expect(find.text('Workstation'), findsOneWidget);
+    expect(find.text('NAS'), findsOneWidget);
 
-    // Return to desktop width and verify grid cards remain visible
     await tester.binding.setSurfaceSize(const Size(1280, 800));
     await tester.pumpAndSettle();
     expect(find.text('Workstation'), findsOneWidget);

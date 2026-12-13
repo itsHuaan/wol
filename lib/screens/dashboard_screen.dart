@@ -18,9 +18,10 @@ import '../widgets/mobile_wake_view.dart';
 import '../widgets/settings_modal.dart';
 import '../widgets/toast_overlay.dart';
 import '../widgets/wol_button.dart';
+import '../widgets/wol_help_modal.dart';
+import '../widgets/wol_input.dart';
 
-/// Replicates MainLayout.jsx + Dashboard.jsx with native Dart networking
-/// and local persistence (no external backend API or auth wall).
+/// Unified responsive Wake-on-LAN dashboard across mobile and desktop screens.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
     super.key,
@@ -46,12 +47,15 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<Device> _devices = [];
   AppSettings _settings = const AppSettings();
   bool _isLoading = true;
+  String _searchQuery = '';
 
+  late final TextEditingController _searchController;
   late final AnimationController _skeletonPulseController;
 
   @override
   void initState() {
     super.initState();
+    _searchController = TextEditingController();
     _skeletonPulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
@@ -61,6 +65,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   void dispose() {
+    _searchController.dispose();
     _skeletonPulseController.dispose();
     super.dispose();
   }
@@ -101,29 +106,40 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Future<bool> _handleWakeDevice(Device device) async {
     try {
-      if (_settings.syncArpWithWake) {
-        try {
-          await widget.discoveryService.refreshArpCache();
-        } catch (_) {
-          // Local neighbor probing is best-effort; do not block wake packet.
-        }
-      }
-
       final result = await widget.wolService.wakeDevice(
         device,
         settings: _settings,
       );
+      final updatedDevice = await widget.deviceRepository.recordWake(
+        device.id,
+        at: result.transmittedAt,
+      );
       if (mounted) {
+        if (updatedDevice != null) {
+          setState(() {
+            _devices = [
+              for (final item in _devices)
+                if (item.id == updatedDevice.id) updatedDevice else item,
+            ];
+          });
+        }
         widget.toastController.success(
-          'Magic packet sent to ${device.name} '
-          '(${result.resolvedAddress}:${result.port}) — power state unverified',
+          'Sent wake packet to ${device.name} '
+          '(${result.resolvedAddress}:${result.port}). '
+          'Target power state is not reported by WoL.',
         );
       }
       return true;
     } catch (e) {
       if (mounted) {
+        final raw = e.toString();
+        final message = raw.isNotEmpty ? raw : 'Failed to wake ${device.name}';
+        final needsRouter =
+            _settings.syncArpWithWake && !_settings.hasRouterConfig;
         widget.toastController.error(
-          e.toString().isNotEmpty ? e.toString() : 'Failed to wake ${device.name}',
+          needsRouter
+              ? '$message Open Settings to configure OpenWrt router credentials.'
+              : message,
         );
       }
       return false;
@@ -138,24 +154,29 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (mounted) {
         setState(() => _settings = updated);
         widget.toastController.success(
-          'Local network scan refreshed (${found.length} host${found.length == 1 ? '' : 's'} seen)',
+          'ARP cache refreshed (${found.length} host${found.length == 1 ? '' : 's'} reachable)',
         );
       }
     } catch (_) {
       if (mounted) {
         widget.toastController.error(
-          'Failed to refresh local network cache.',
+          'Failed to refresh ARP cache.',
           duration: const Duration(seconds: 6),
         );
       }
     }
   }
 
-  Future<void> _openAddModal({String? prefillMac, String? prefillHost}) async {
+  Future<void> _openAddModal({
+    String? prefillMac,
+    String? prefillHost,
+    String? prefillDiscoveredIp,
+  }) async {
     await showDeviceFormModal(
       context: context,
       prefillMacAddress: prefillMac,
       prefillHost: prefillHost,
+      prefillDiscoveredIp: prefillDiscoveredIp,
       settings: _settings,
       onError: widget.toastController.error,
       onSubmit: (data) async {
@@ -203,7 +224,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final confirmed = await showWolConfirmDialog(
       context: context,
       title: 'Delete Device',
-      message: 'Remove "${device.name}" from the panel? This cannot be undone.',
+      message: 'Remove "${device.name}" from your saved devices? This cannot be undone.',
       confirmLabel: 'Delete',
       destructive: true,
     );
@@ -217,7 +238,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         });
         widget.toastController.success('Device deleted');
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         widget.toastController.error('Failed to delete device');
       }
@@ -227,11 +248,13 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<void> _openDiscoverModal() async {
     await showDiscoverModal(
       context: context,
+      existingDevices: _devices,
       onScan: () => widget.discoveryService.discoverDevices(activeProbe: true),
+      onGetSubnets: () => widget.discoveryService.getLocalSubnets(),
       onSelect: (discovered) {
         _openAddModal(
           prefillMac: discovered.macAddress ?? '',
-          prefillHost: discovered.ipAddress,
+          prefillDiscoveredIp: discovered.ipAddress,
         );
       },
     );
@@ -245,112 +268,219 @@ class _DashboardScreenState extends State<DashboardScreen>
         await widget.settingsRepository.saveSettings(updated);
         if (mounted) {
           setState(() => _settings = updated);
+          widget.toastController.success('Settings saved');
         }
       },
     );
   }
 
+  Future<void> _toggleNetworkMode() async {
+    final updated = _settings.copyWith(
+      internalNetwork: !_settings.internalNetwork,
+    );
+    setState(() => _settings = updated);
+    try {
+      await widget.settingsRepository.saveSettings(updated);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _settings = _settings.copyWith(
+            internalNetwork: !updated.internalNetwork,
+          ));
+      widget.toastController.error('Failed to save network mode');
+    }
+  }
+
+  Future<void> _openHelpModal() async {
+    await showWolHelpModal(context: context);
+  }
+
+  List<Device> get _filteredDevices {
+    final q = _searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return _devices;
+    final cleanQ = q.replaceAll(RegExp(r'[:-]'), '');
+    return _devices.where((device) {
+      final nameMatch = device.name.toLowerCase().contains(q);
+      final hostMatch = device.host.toLowerCase().contains(q);
+      final macMatch = device.macAddress.toLowerCase().contains(q) ||
+          device.macAddress
+              .replaceAll(RegExp(r'[:-]'), '')
+              .toLowerCase()
+              .contains(cleanQ);
+      return nameMatch || hostMatch || macMatch;
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final isSm = width >= 640;
-    final isMd = width >= 768;
-    final isLg = width >= 1024;
-    final isXl = width >= 1280;
-
-    final headerHorizontalPadding = isLg ? 48.0 : (isMd ? 32.0 : 16.0);
-    final mainHorizontalPadding = isMd ? 32.0 : 16.0;
-
     return Scaffold(
       backgroundColor: AppColors.graphite950,
-      body: Column(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final isSm = width >= 480;
+          final isMd = width >= 680;
+          final isLg = width >= 1024;
+          final isXl = width >= 1280;
+
+          final headerHorizontalPadding = isLg ? 48.0 : (isMd ? 32.0 : 16.0);
+          final mainHorizontalPadding = isMd ? 32.0 : 16.0;
+
+          return Column(
         children: [
-          // Sticky Header matching MainLayout.jsx
+          // Sticky Top Bar with SafeArea support for Android notches/status bar
           ClipRect(
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
               child: Container(
-                height: 56,
                 width: double.infinity,
-                padding: EdgeInsets.symmetric(horizontal: headerHorizontalPadding),
                 decoration: BoxDecoration(
-                  color: AppColors.graphite950.withValues(alpha: 0.85),
+                  color: AppColors.graphite950.withValues(alpha: 0.88),
                   border: const Border(
                     bottom: BorderSide(color: AppColors.graphite800),
                   ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: AppColors.busbar500,
-                            borderRadius: BorderRadius.circular(6),
+                child: SafeArea(
+                  bottom: false,
+                  child: SizedBox(
+                    height: 56,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: headerHorizontalPadding,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: AppColors.busbar500,
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: const Icon(
+                              Icons.power_settings_new,
+                              size: 17,
+                              color: AppColors.graphite950,
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.wifi,
-                            size: 16,
-                            color: AppColors.graphite950,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Text(
+                                  'WOL',
+                                  style: AppTypography.sans(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.8,
+                                    color: AppColors.frost,
+                                  ),
+                                ),
+                                if (isSm) ...[
+                                  const SizedBox(width: 10),
+                                  Flexible(
+                                    child: Text(
+                                      'Wake-on-LAN',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.sans(
+                                        fontSize: 13,
+                                        color: AppColors.ash500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'WOL',
-                          style: AppTypography.sans(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.96, // 0.14em
-                            color: AppColors.frost,
+                          SizedBox(
+                            height: 32,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: _toggleNetworkMode,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.busbar500.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: AppColors.busbar500.withValues(alpha: 0.45)),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  _settings.internalNetwork ? 'INTERNAL · LAN' : 'EXTERNAL · INTERNET',
+                                  style: AppTypography.sans(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.busbar400),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(
-                      width: 32,
-                      height: 32,
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        tooltip: 'Settings',
-                        onPressed: _openSettingsModal,
-                        icon: const Icon(
-                          Icons.settings_outlined,
-                          size: 16,
-                          color: AppColors.ash400,
-                        ),
+                          const SizedBox(width: 4),
+                          SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: IconButton(
+                              padding: EdgeInsets.zero,
+                              tooltip: 'Setup Guide',
+                              onPressed: _openHelpModal,
+                              icon: const Icon(
+                                Icons.help_outline,
+                                size: 20,
+                                color: AppColors.ash400,
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: IconButton(
+                              padding: EdgeInsets.zero,
+                              tooltip: 'Settings',
+                              onPressed: _openSettingsModal,
+                              icon: const Icon(
+                                Icons.settings_outlined,
+                                size: 20,
+                                color: AppColors.ash400,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
 
-          // Main Content + Footer
           Expanded(
-            child: CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
+            child: Column(
+              children: [
+                Expanded(
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1536),
                       child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: mainHorizontalPadding,
-                          vertical: 32,
+                        padding: EdgeInsets.fromLTRB(
+                          mainHorizontalPadding,
+                          12,
+                          mainHorizontalPadding,
+                          8,
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _buildSectionHeader(isSm: isSm, isMd: isMd),
-                            SizedBox(height: isMd ? 24 : 20),
-                            _buildBody(
-                              isMd: isMd,
-                              isLg: isLg,
-                              isXl: isXl,
+                            _buildSectionHeader(),
+                            if (!_isLoading &&
+                                (_devices.length >= 2 ||
+                                    _searchQuery.isNotEmpty)) ...[
+                              const SizedBox(height: 12),
+                              _buildSearchBar(),
+                            ],
+                            SizedBox(height: isMd ? 16 : 10),
+                            Expanded(
+                              child: _buildBody(
+                                isMd: isMd,
+                                isLg: isLg,
+                                isXl: isXl,
+                              ),
                             ),
                           ],
                         ),
@@ -359,21 +489,21 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                 ),
                 if (!_settings.syncArpWithWake)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
+                  SafeArea(
+                    top: false,
+                    child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 1536),
                         child: Padding(
                           padding: EdgeInsets.fromLTRB(
                             mainHorizontalPadding,
-                            0,
+                            8,
                             mainHorizontalPadding,
-                            24,
+                            12,
                           ),
                           child: ArpRefreshBar(
                             onRefresh: _handleRefreshArpFooter,
+                            lastRefreshedAt: _settings.lastArpRefresh,
                           ),
                         ),
                       ),
@@ -383,91 +513,147 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
           ),
         ],
+      );
+        },
       ),
     );
   }
 
-  Widget _buildSectionHeader({required bool isSm, required bool isMd}) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _buildSectionHeader() {
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('DEVICES', style: AppTypography.eyebrow),
-              const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    _isLoading ? '—' : '${_devices.length}',
-                    style: AppTypography.sans(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.frost,
-                      height: 1.0,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      'registered',
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.sans(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.ash500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
+        const Text('DEVICES', style: AppTypography.eyebrow),
+        const SizedBox(height: 6),
         Row(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
-            WolButton(
-              variant: WolButtonVariant.secondary,
-              size: isSm ? WolButtonSize.normal : WolButtonSize.icon,
-              tooltip: 'Discover Devices',
-              onPressed: _openDiscoverModal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.search, size: 16),
-                  if (isSm) ...[
-                    const SizedBox(width: 8),
-                    const Text('Discover Devices'),
-                  ],
-                ],
+            Text(
+              _isLoading ? '—' : '${_devices.length}',
+              style: AppTypography.sans(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: AppColors.frost,
+                height: 1.0,
               ),
             ),
-            SizedBox(width: isSm ? 12 : 8),
-            WolButton(
-              variant: WolButtonVariant.primary,
-              size: isSm ? WolButtonSize.normal : WolButtonSize.icon,
-              tooltip: 'Register Device',
-              onPressed: () => _openAddModal(),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.add, size: 16),
-                  if (isSm) ...[
-                    const SizedBox(width: 8),
-                    const Text('Register Device'),
-                  ],
-                ],
+            const SizedBox(width: 8),
+            Text(
+              _devices.length == 1 ? 'saved' : 'saved',
+              style: AppTypography.sans(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: AppColors.ash500,
               ),
             ),
           ],
         ),
       ],
+    );
+
+    final actions = Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        WolButton(
+          variant: WolButtonVariant.secondary,
+          size: WolButtonSize.normal,
+          tooltip: 'Scan local network for devices',
+          onPressed: _openDiscoverModal,
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.radar, size: 16),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Scan LAN',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+        WolButton(
+          variant: WolButtonVariant.primary,
+          size: WolButtonSize.normal,
+          tooltip: 'Add a new computer',
+          onPressed: () => _openAddModal(),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add, size: 16),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Add Device',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 480) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              titleBlock,
+              const SizedBox(height: 14),
+              actions,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(child: titleBlock),
+            const SizedBox(width: 16),
+            actions,
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: WolInput(
+        controller: _searchController,
+        placeholder: 'Filter by device name, MAC, or host...',
+        prefix: const Icon(Icons.search, size: 16, color: AppColors.ash500),
+        suffix: _searchQuery.isNotEmpty
+            ? IconButton(
+                tooltip: 'Clear filter',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: 38,
+                  minHeight: 38,
+                ),
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _searchQuery = '');
+                },
+                icon: const Icon(
+                  Icons.close,
+                  size: 16,
+                  color: AppColors.ash400,
+                ),
+              )
+            : null,
+        onChanged: (value) => setState(() => _searchQuery = value),
+      ),
     );
   }
 
@@ -478,138 +664,268 @@ class _DashboardScreenState extends State<DashboardScreen>
   }) {
     if (_isLoading) {
       final cols = isXl ? 4 : (isLg ? 3 : (isMd ? 2 : 1));
-      return AnimatedBuilder(
-        animation: _skeletonPulseController,
-        builder: (context, _) {
-          final opacity = 0.45 + 0.35 * _skeletonPulseController.value;
-          return GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: cols,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              mainAxisExtent: 96,
-            ),
-            itemCount: 4,
-            itemBuilder: (_, _) => Opacity(
-              opacity: opacity,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.graphite850.withValues(alpha: 0.8),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.graphite800),
-                ),
-              ),
-            ),
-          );
-        },
+      return SingleChildScrollView(
+        child: AnimatedBuilder(
+          animation: _skeletonPulseController,
+          builder: (context, _) {
+            final opacity = 0.45 + 0.35 * _skeletonPulseController.value;
+            return _ResponsiveCardGrid(
+              columns: cols,
+              children: [
+                for (var i = 0; i < (cols == 1 ? 2 : cols); i++)
+                  Opacity(
+                    opacity: opacity,
+                    child: Container(
+                      height: 172,
+                      decoration: BoxDecoration(
+                        color: AppColors.graphite850.withValues(alpha: 0.8),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.graphite800),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
       );
     }
 
     if (_devices.isEmpty) {
-      return CustomPaint(
+      return SingleChildScrollView(
+        child: CustomPaint(
         painter: _DashedBorderPainter(
           color: AppColors.graphite700,
           radius: 12,
         ),
         child: Container(
-          padding: const EdgeInsets.all(48),
+          padding: EdgeInsets.symmetric(
+            horizontal: isMd ? 48 : 20,
+            vertical: isMd ? 44 : 32,
+          ),
           decoration: BoxDecoration(
-            color: AppColors.graphite900.withValues(alpha: 0.4),
+            color: AppColors.graphite900.withValues(alpha: 0.45),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppColors.graphite850,
                   shape: BoxShape.circle,
                   border: Border.all(color: AppColors.graphite800),
                 ),
                 child: const Icon(
-                  Icons.signal_cellular_alt,
-                  size: 32,
-                  color: AppColors.ash500,
+                  Icons.power_settings_new,
+                  size: 28,
+                  color: AppColors.busbar400,
                 ),
               ),
               const SizedBox(height: 16),
               Text(
-                'No devices on the rail',
+                'No saved devices yet',
+                textAlign: TextAlign.center,
                 style: AppTypography.sans(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
                   color: AppColors.frost,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 384),
+                constraints: const BoxConstraints(maxWidth: 420),
                 child: Text(
-                  'Register a machine to send wake packets to it from anywhere on your network.',
+                  'Add a computer\'s MAC address to wake it remotely over Wi-Fi, LAN, or your router.',
                   textAlign: TextAlign.center,
                   style: AppTypography.sans(
                     fontSize: 14,
                     color: AppColors.ash400,
+                    height: 1.45,
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                alignment: WrapAlignment.center,
+                children: [
+                  WolButton(
+                    variant: WolButtonVariant.primary,
+                    onPressed: () => _openAddModal(),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add, size: 16),
+                        SizedBox(width: 8),
+                        Text('Add First Device'),
+                      ],
+                    ),
+                  ),
+                  WolButton(
+                    variant: WolButtonVariant.secondary,
+                    onPressed: _openDiscoverModal,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.radar, size: 16),
+                        SizedBox(width: 8),
+                        Text('Scan Local Network'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
               WolButton(
-                variant: WolButtonVariant.secondary,
-                onPressed: () => _openAddModal(),
+                variant: WolButtonVariant.ghost,
+                size: WolButtonSize.sm,
+                onPressed: _openHelpModal,
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.add, size: 16),
-                    SizedBox(width: 8),
-                    Text('Register First Device'),
+                    Icon(Icons.help_outline, size: 14),
+                    SizedBox(width: 6),
+                    Text('How Wake-on-LAN works'),
                   ],
                 ),
               ),
             ],
           ),
         ),
+        ),
+      );
+    }
+
+    final visibleDevices = _filteredDevices;
+    if (visibleDevices.isEmpty) {
+      return SingleChildScrollView(
+        child: Container(
+        padding: const EdgeInsets.all(32),
+        decoration: BoxDecoration(
+          color: AppColors.graphite900.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.graphite800),
+        ),
+        child: Column(
+          children: [
+            const Icon(Icons.search_off, size: 28, color: AppColors.ash500),
+            const SizedBox(height: 12),
+            Text(
+              'No devices match "$_searchQuery"',
+              textAlign: TextAlign.center,
+              style: AppTypography.sans(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: AppColors.frost,
+              ),
+            ),
+            const SizedBox(height: 12),
+            WolButton(
+              variant: WolButtonVariant.secondary,
+              size: WolButtonSize.sm,
+              onPressed: () {
+                _searchController.clear();
+                setState(() => _searchQuery = '');
+              },
+              child: const Text('Clear filter'),
+            ),
+          ],
+        ),
+        ),
       );
     }
 
     if (!isMd) {
       return MobileWakeView(
-        devices: _devices,
+        devices: visibleDevices,
         onWake: _handleWakeDevice,
         onEdit: _openEditModal,
         onDelete: _confirmDeleteDevice,
       );
     }
 
-    final cols = isXl ? 4 : (isLg ? 3 : 2);
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: cols,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-        mainAxisExtent: 224,
-      ),
-      itemCount: _devices.length,
-      itemBuilder: (context, index) {
-        final device = _devices[index];
-        return _StaggeredGridItem(
-          key: ValueKey(device.id),
-          index: index,
+    final cols = isXl ? 4 : (isLg ? 3 : (isMd ? 2 : 1));
+    final cards = [
+      for (var i = 0; i < visibleDevices.length; i++)
+        _StaggeredGridItem(
+          key: ValueKey(visibleDevices[i].id),
+          index: i,
           child: DeviceCard(
-            device: device,
+            device: visibleDevices[i],
             onWake: _handleWakeDevice,
-            onEdit: () => _openEditModal(device),
-            onDelete: () => _confirmDeleteDevice(device),
+            onEdit: () => _openEditModal(visibleDevices[i]),
+            onDelete: () => _confirmDeleteDevice(visibleDevices[i]),
             onCopyMac: () =>
                 widget.toastController.success('MAC copied to clipboard'),
           ),
+        ),
+    ];
+
+    return SingleChildScrollView(
+      child: _ResponsiveCardGrid(
+        columns: cols,
+        children: cards,
+      ),
+    );
+  }
+}
+
+/// Arranges cards cleanly in natural-height rows so text never clips or
+/// overflows across font scales or breakpoints.
+class _ResponsiveCardGrid extends StatelessWidget {
+  const _ResponsiveCardGrid({
+    required this.columns,
+    required this.children,
+  });
+
+  final int columns;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    if (columns <= 1) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(height: 12),
+            children[i],
+          ],
+        ],
+      );
+    }
+
+    final rows = <Widget>[];
+    for (var start = 0; start < children.length; start += columns) {
+      final rowChildren = <Widget>[];
+      for (var col = 0; col < columns; col++) {
+        if (col > 0) rowChildren.add(const SizedBox(width: 16));
+        final idx = start + col;
+        rowChildren.add(
+          Expanded(
+            child: idx < children.length
+                ? children[idx]
+                : const SizedBox.shrink(),
+          ),
         );
-      },
+      }
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: 16));
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: rowChildren,
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
     );
   }
 }
@@ -626,16 +942,16 @@ class _StaggeredGridItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final delayMs = (index * 50).clamp(0, 300);
+    final delayMs = (index * 45).clamp(0, 270);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 200 + delayMs),
+      duration: Duration(milliseconds: 180 + delayMs),
       curve: Curves.easeOutCubic,
       builder: (context, value, childWidget) {
         return Opacity(
           opacity: value,
           child: Transform.translate(
-            offset: Offset((1 - value) * -10, 0),
+            offset: Offset((1 - value) * -8, 0),
             child: childWidget,
           ),
         );

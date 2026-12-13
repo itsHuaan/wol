@@ -7,6 +7,7 @@ class DeviceRepository {
       : _storage = storage ?? FileLocalStorage();
 
   static const String _storageKey = 'devices';
+  static int _idCounter = 0;
 
   final LocalStorage _storage;
 
@@ -39,7 +40,7 @@ class DeviceRepository {
     final devices = await loadDevices();
     final now = DateTime.now();
     final created = Device(
-      id: _generateId(now),
+      id: _generateId(now, devices),
       name: name.trim(),
       macAddress: macAddress.trim().toUpperCase(),
       host: host.trim().isEmpty ? '255.255.255.255' : host.trim(),
@@ -78,7 +79,24 @@ class DeviceRepository {
     await saveDevices(devices);
   }
 
-  String _generateId(DateTime now) {
-    return '${now.microsecondsSinceEpoch}';
+  /// Persists the most recent wake packet dispatch timestamp without altering
+  /// edit metadata (`updatedAt`).
+  Future<Device?> recordWake(String deviceId, {DateTime? at}) async {
+    final devices = await loadDevices();
+    final idx = devices.indexWhere((d) => d.id == deviceId);
+    if (idx == -1) return null;
+    final saved = devices[idx].copyWith(lastWokenAt: at ?? DateTime.now());
+    devices[idx] = saved;
+    await saveDevices(devices);
+    return saved;
+  }
+
+  String _generateId(DateTime now, Iterable<Device> existing) {
+    final existingIds = existing.map((d) => d.id).toSet();
+    var candidate = '${now.microsecondsSinceEpoch}_${_idCounter++}';
+    while (existingIds.contains(candidate)) {
+      candidate = '${now.microsecondsSinceEpoch}_${_idCounter++}';
+    }
+    return candidate;
   }
 }

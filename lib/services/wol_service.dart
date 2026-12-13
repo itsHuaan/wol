@@ -72,7 +72,7 @@ class WolService {
   }) async {
     var routerApplied = false;
 
-    if (device.wakeMode == WakeMode.full) {
+    if (settings.syncArpWithWake) {
       await _applyRouterPortForwarding(settings);
       routerApplied = true;
     }
@@ -201,13 +201,13 @@ class WolService {
         'Full mode requires router host, username, and password in Settings.',
       );
     }
-    if (!isValidRouterUrl(settings.routerHost)) {
+    if (!isValidRouterUrl(settings.activeRouterHost)) {
       throw WolException(
-        "Invalid router URL: '${settings.routerHost}' (expected http:// or https://)",
+        "Invalid router URL: '${settings.activeRouterHost}' (expected http:// or https://)",
       );
     }
 
-    final baseUrl = settings.routerHost.trim().replaceAll(RegExp(r'/+$'), '');
+    final baseUrl = settings.activeRouterHost.trim().replaceAll(RegExp(r'/+$'), '');
     final rawPath = settings.routerUbusPath.trim().replaceAll(RegExp(r'^/+'), '');
     final ubusUri = Uri.parse('$baseUrl/${rawPath.isEmpty ? 'ubus' : rawPath}');
     final timeout = Duration(seconds: settings.requestTimeoutSeconds.clamp(1, 60));
@@ -222,8 +222,8 @@ class WolService {
         client: client,
         ubusUri: ubusUri,
         referer: baseUrl,
-        username: settings.routerUser.trim(),
-        password: settings.routerPassword,
+        username: settings.activeRouterUser.trim(),
+        password: settings.activeRouterPassword,
         timeout: timeout,
       );
 

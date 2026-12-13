@@ -76,5 +76,17 @@ void main() {
       expect(validatePacketCount(0), isFalse);
       expect(validatePacketCount(101), isFalse);
     });
+
+    test('isBroadcastHost and subnetBroadcastForIp classify targets', () {
+      expect(isBroadcastHost('255.255.255.255'), isTrue);
+      expect(isBroadcastHost('192.168.1.255'), isTrue);
+      expect(isBroadcastHost('192.168.1.50'), isFalse);
+      expect(isBroadcastHost('myhome.ddns.net'), isFalse);
+
+      expect(subnetBroadcastForIp('192.168.1.50'), '192.168.1.255');
+      expect(subnetBroadcastForIp('10.0.4.12'), '10.0.4.255');
+      expect(subnetBroadcastForIp('::1'), isNull);
+      expect(subnetBroadcastForIp('not-an-ip'), isNull);
+    });
   });
 }

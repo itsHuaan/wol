@@ -9,6 +9,7 @@ class WolInput extends StatefulWidget {
     this.controller,
     this.label,
     this.placeholder,
+    this.helperText,
     this.error,
     this.obscureText = false,
     this.monospace = false,
@@ -20,11 +21,14 @@ class WolInput extends StatefulWidget {
     this.textInputAction,
     this.onSubmitted,
     this.autofocus = false,
+    this.prefix,
+    this.suffix,
   });
 
   final TextEditingController? controller;
   final String? label;
   final String? placeholder;
+  final String? helperText;
   final String? error;
   final bool obscureText;
   final bool monospace;
@@ -36,6 +40,8 @@ class WolInput extends StatefulWidget {
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
   final bool autofocus;
+  final Widget? prefix;
+  final Widget? suffix;
 
   @override
   State<WolInput> createState() => _WolInputState();
@@ -104,6 +110,10 @@ class _WolInputState extends State<WolInput> {
           ),
           child: Row(
             children: [
+              if (widget.prefix != null) ...[
+                const SizedBox(width: 10),
+                widget.prefix!,
+              ],
               Expanded(
                 child: TextField(
                   controller: widget.controller,
@@ -124,8 +134,8 @@ class _WolInputState extends State<WolInput> {
                     isDense: true,
                     counterText: '',
                     border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: widget.prefix != null ? 8 : 12,
                       vertical: 10,
                     ),
                     hintText: widget.placeholder,
@@ -141,10 +151,16 @@ class _WolInputState extends State<WolInput> {
                   ),
                 ),
               ),
+              if (widget.suffix != null) widget.suffix!,
               if (widget.obscureText)
                 IconButton(
                   onPressed: () => setState(() => _showPassword = !_showPassword),
                   tooltip: _showPassword ? 'Hide password' : 'Show password',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 38,
+                    minHeight: 38,
+                  ),
                   icon: Icon(
                     _showPassword ? Icons.visibility_off : Icons.visibility,
                     size: 16,
@@ -159,6 +175,12 @@ class _WolInputState extends State<WolInput> {
           Text(
             widget.error!,
             style: AppTypography.mono(fontSize: 12, color: AppColors.alarm400),
+          ),
+        ] else if (widget.helperText != null && widget.helperText!.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            widget.helperText!,
+            style: AppTypography.sans(fontSize: 11, color: AppColors.ash500),
           ),
         ],
       ],

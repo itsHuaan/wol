@@ -1,50 +1,25 @@
-import 'dart:ui';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/app_settings.dart';
-import '../models/wake_mode.dart';
 import '../theme/app_theme.dart';
+import '../utils/network_validators.dart';
 import 'wol_button.dart';
 import 'wol_input.dart';
+import 'wol_modal.dart';
 
-/// Replicates docs/wol-client/src/components/features/SettingsModal.jsx
-/// plus wake-pc.sh default parameters and optional OpenWrt router ubus settings.
 Future<void> showSettingsModal({
   required BuildContext context,
   required AppSettings initialSettings,
   required Future<void> Function(AppSettings updated) onSave,
 }) async {
-  await showGeneralDialog<void>(
+  await showWolModal<void>(
     context: context,
-    barrierDismissible: true,
-    barrierLabel: 'Close modal',
-    barrierColor: AppColors.graphite950.withValues(alpha: 0.8),
-    transitionDuration: const Duration(milliseconds: 200),
-    pageBuilder: (_, _, _) => _SettingsDialog(
+    barrierLabel: 'Close settings',
+    builder: (_) => _SettingsDialog(
       initialSettings: initialSettings,
       onSave: onSave,
     ),
-    transitionBuilder: (_, animation, _, child) {
-      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-      return BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: 4 * curved.value,
-          sigmaY: 4 * curved.value,
-        ),
-        child: FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.95, end: 1.0).animate(curved),
-            child: Transform.translate(
-              offset: Offset(0, (1 - curved.value) * 10),
-              child: child,
-            ),
-          ),
-        ),
-      );
-    },
   );
 }
 
@@ -63,8 +38,10 @@ class _SettingsDialog extends StatefulWidget {
 
 class _SettingsDialogState extends State<_SettingsDialog> {
   late bool _syncArpWithWake;
-  late WakeMode _defaultWakeMode;
+  late bool _internalNetwork;
   late bool _routerInsecureTls;
+  late bool _showRouterSection;
+  bool _isSaving = false;
 
   late final TextEditingController _defaultPortController;
   late final TextEditingController _defaultCountController;
@@ -74,21 +51,28 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   late final TextEditingController _routerPassController;
   late final TextEditingController _timeoutController;
 
+  String? _portError;
+  String? _countError;
+  String? _timeoutError;
+  String? _routerHostError;
+
   @override
   void initState() {
     super.initState();
     final s = widget.initialSettings;
     _syncArpWithWake = s.syncArpWithWake;
-    _defaultWakeMode = s.defaultWakeMode;
+    _internalNetwork = s.internalNetwork;
     _routerInsecureTls = s.routerInsecureTls;
+    _showRouterSection = s.syncArpWithWake;
+
     _defaultPortController =
         TextEditingController(text: s.defaultPort.toString());
     _defaultCountController =
         TextEditingController(text: s.defaultPacketCount.toString());
-    _routerHostController = TextEditingController(text: s.routerHost);
+    _routerHostController = TextEditingController(text: s.activeRouterHost);
     _ubusPathController = TextEditingController(text: s.routerUbusPath);
-    _routerUserController = TextEditingController(text: s.routerUser);
-    _routerPassController = TextEditingController(text: s.routerPassword);
+    _routerUserController = TextEditingController(text: s.activeRouterUser);
+    _routerPassController = TextEditingController(text: s.activeRouterPassword);
     _timeoutController =
         TextEditingController(text: s.requestTimeoutSeconds.toString());
   }
@@ -105,366 +89,427 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     super.dispose();
   }
 
-  AppSettings _collectSettings() {
-    final parsedPort = int.tryParse(_defaultPortController.text.trim()) ?? 9;
-    final parsedCount = int.tryParse(_defaultCountController.text.trim()) ?? 1;
-    final parsedTimeout = int.tryParse(_timeoutController.text.trim()) ?? 10;
-
-    return widget.initialSettings.copyWith(
-      syncArpWithWake: _syncArpWithWake,
-      defaultWakeMode: _defaultWakeMode,
-      defaultPort: (parsedPort >= 1 && parsedPort <= 65535) ? parsedPort : 9,
-      defaultPacketCount:
-          (parsedCount >= 1 && parsedCount <= 100) ? parsedCount : 1,
-      routerHost: _routerHostController.text.trim(),
-      routerUbusPath: _ubusPathController.text.trim().isEmpty
-          ? '/ubus'
-          : _ubusPathController.text.trim(),
-      routerUser: _routerUserController.text.trim(),
-      routerPassword: _routerPassController.text,
-      routerInsecureTls: _routerInsecureTls,
-      requestTimeoutSeconds:
-          (parsedTimeout >= 1 && parsedTimeout <= 60) ? parsedTimeout : 10,
-    );
-  }
-
   Future<void> _saveAndClose() async {
-    await widget.onSave(_collectSettings());
-    if (mounted) Navigator.of(context).pop();
+    final parsedPort = int.tryParse(_defaultPortController.text.trim());
+    final parsedCount = int.tryParse(_defaultCountController.text.trim());
+    final parsedTimeout = int.tryParse(_timeoutController.text.trim());
+    final rawRouterHost = _routerHostController.text.trim();
+
+    final portErr = !validatePort(parsedPort) ? 'Port 1–65535' : null;
+    final countErr = !validatePacketCount(parsedCount) ? 'Count 1–100' : null;
+    final timeoutErr =
+        (parsedTimeout == null || parsedTimeout < 1 || parsedTimeout > 60)
+            ? '1–60s'
+            : null;
+    final routerHostErr =
+        rawRouterHost.isNotEmpty && !isValidRouterUrl(rawRouterHost)
+            ? 'Include http:// or https:// (e.g. http://192.168.1.1)'
+            : null;
+
+    setState(() {
+      _portError = portErr;
+      _countError = countErr;
+      _timeoutError = timeoutErr;
+      _routerHostError = routerHostErr;
+      if (timeoutErr != null || routerHostErr != null) {
+        _showRouterSection = true;
+      }
+    });
+
+    if (portErr != null ||
+        countErr != null ||
+        timeoutErr != null ||
+        routerHostErr != null) {
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    try {
+      final updated = widget.initialSettings.copyWith(
+        syncArpWithWake: _syncArpWithWake,
+        internalNetwork: _internalNetwork,
+        defaultPort: parsedPort!,
+        defaultPacketCount: parsedCount!,
+        routerHost: _internalNetwork ? null : rawRouterHost,
+        routerUbusPath: _ubusPathController.text.trim().isEmpty
+            ? '/ubus'
+            : _ubusPathController.text.trim(),
+        routerUser: _internalNetwork ? null : _routerUserController.text.trim(),
+        routerPassword: _internalNetwork ? null : _routerPassController.text,
+        internalRouterHost: _internalNetwork ? rawRouterHost : null,
+        internalRouterUser: _internalNetwork ? _routerUserController.text.trim() : null,
+        internalRouterPassword: _internalNetwork ? _routerPassController.text : null,
+        routerInsecureTls: _routerInsecureTls,
+        requestTimeoutSeconds: parsedTimeout!,
+      );
+      await widget.onSave(updated);
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
-  void _applyInternalPreset() {
+  void _applyOpenWrtDefaults() {
     setState(() {
-      _defaultPortController.text = '9';
-      _routerHostController.text = 'http://192.168.1.1';
+      _routerHostController.text = _internalNetwork
+          ? 'http://192.168.1.1'
+          : 'http://itshuaan.ddns.net';
       _ubusPathController.text = '/ubus';
-      _routerUserController.text = 'admin';
+      _routerUserController.text = _internalNetwork ? 'admin' : 'assist';
+      _routerHostError = null;
+    });
+  }
+
+  void _selectNetwork(bool internal) {
+    if (_internalNetwork == internal) return;
+    final settings = widget.initialSettings;
+    setState(() {
+      _internalNetwork = internal;
+      _routerHostController.text = internal
+          ? settings.internalRouterHost
+          : settings.routerHost;
+      _routerUserController.text = internal
+          ? settings.internalRouterUser
+          : settings.routerUser;
+      _routerPassController.text = internal
+          ? settings.internalRouterPassword
+          : settings.routerPassword;
+      _routerHostError = null;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Material(
-          color: Colors.transparent,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: 448, maxHeight: maxHeight),
-            child: Container(
-              decoration: BoxDecoration(
-                color: AppColors.graphite900,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.graphite700),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0xAA000000),
-                    blurRadius: 32,
-                    offset: Offset(0, 16),
+    return WolModalShell(
+      maxWidth: 480,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const WolModalHeader(
+            title: 'Settings',
+            leadingIcon: Icons.settings_outlined,
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'CONNECTION MODE',
+                    style: AppTypography.eyebrow,
                   ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Header
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
-                      ),
-                      decoration: const BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(color: AppColors.graphite800),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: _SegmentBtn(label: 'Internal · Wi-Fi/LAN', selected: _internalNetwork, onTap: () => _selectNetwork(true))),
+                    const SizedBox(width: 8),
+                    Expanded(child: _SegmentBtn(label: 'External · Internet', selected: !_internalNetwork, onTap: () => _selectNetwork(false))),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(
+                    _internalNetwork
+                        ? 'Uses LAN broadcast on 192.168.1.255:9 and the local router.'
+                        : 'Uses each device’s saved host and port, plus the external router profile.',
+                    style: AppTypography.sans(fontSize: 12, color: AppColors.ash400, height: 1.4),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text('NEW DEVICE DEFAULTS', style: AppTypography.eyebrow),
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: WolInput(
+                          controller: _defaultPortController,
+                          label: 'Default Port',
+                          placeholder: '9',
+                          monospace: true,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          error: _portError,
+                          onChanged: (_) {
+                            if (_portError != null) {
+                              setState(() => _portError = null);
+                            }
+                          },
                         ),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: WolInput(
+                          controller: _defaultCountController,
+                          label: 'Packet Count',
+                          placeholder: '1',
+                          monospace: true,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          error: _countError,
+                          onChanged: (_) {
+                            if (_countError != null) {
+                              setState(() => _countError = null);
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  const Divider(color: AppColors.graphite800, height: 1),
+                  const SizedBox(height: 20),
+
+                  const Text(
+                    'NETWORK TROUBLESHOOTING',
+                    style: AppTypography.eyebrow,
+                  ),
+                  const SizedBox(height: 10),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() {
+                      _syncArpWithWake = !_syncArpWithWake;
+                      if (_syncArpWithWake) _showRouterSection = true;
+                    }),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(
-                                Icons.settings_outlined,
-                                size: 20,
-                                color: AppColors.ash400,
-                              ),
-                              const SizedBox(width: 8),
                               Text(
-                                'Settings',
+                                'Sync ARP Refresh with Wake',
                                 style: AppTypography.sans(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
                                   color: AppColors.frost,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'On: log in to the selected router, reapply port forwarding, then send the magic packet. Off: send only the magic packet.',
+                                style: AppTypography.sans(
+                                  fontSize: 12,
+                                  color: AppColors.ash400,
+                                  height: 1.4,
                                 ),
                               ),
                             ],
                           ),
-                          IconButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            tooltip: 'Close modal',
-                            icon: const Icon(
-                              Icons.close,
-                              size: 18,
-                              color: AppColors.ash400,
+                        ),
+                        const SizedBox(width: 16),
+                        _PillSwitch(
+                          value: _syncArpWithWake,
+                          semanticsLabel: 'Sync ARP Refresh with Wake',
+                          onChanged: (val) =>
+                              setState(() {
+                                _syncArpWithWake = val;
+                                if (val) _showRouterSection = true;
+                              }),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+                  const Divider(color: AppColors.graphite800, height: 1),
+                  const SizedBox(height: 16),
+
+                  // Collapsible OpenWrt Router Integration section
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () =>
+                        setState(() => _showRouterSection = !_showRouterSection),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.graphite950.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.graphite800),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _showRouterSection
+                                ? Icons.keyboard_arrow_up
+                                : Icons.keyboard_arrow_down,
+                            size: 18,
+                            color: AppColors.ash400,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _internalNetwork ? 'INTERNAL ROUTER' : 'EXTERNAL ROUTER',
+                                  style: AppTypography.eyebrow,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Used when Sync ARP Refresh with Wake is on',
+                                  style: AppTypography.sans(
+                                    fontSize: 11,
+                                    color: AppColors.ash500,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
+                  ),
 
-                    // Scrollable Body
-                    Flexible(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Sync ARP Refresh with Wake toggle
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () async {
-                                final next = !_syncArpWithWake;
-                                setState(() => _syncArpWithWake = next);
-                                await widget.onSave(_collectSettings());
-                              },
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Sync ARP Refresh with Wake',
-                                          style: AppTypography.sans(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w500,
-                                            color: AppColors.frost,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          'Automatically refresh local network discovery when waking a device. This will hide the manual ARP refresh block.',
-                                          style: AppTypography.sans(
-                                            fontSize: 12,
-                                            color: AppColors.ash400,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  _PillSwitch(
-                                    value: _syncArpWithWake,
-                                    semanticsLabel: 'Sync ARP Refresh with Wake',
-                                    onChanged: (val) async {
-                                      setState(() => _syncArpWithWake = val);
-                                      await widget.onSave(_collectSettings());
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const SizedBox(height: 20),
-                            const Divider(color: AppColors.graphite800, height: 1),
-                            const SizedBox(height: 20),
-
-                            // Wake-on-LAN & Router (ubus) settings from wake-pc.sh
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Expanded(
-                                  child: Text(
-                                    'WAKE-ON-LAN & ROUTER',
-                                    style: AppTypography.eyebrow,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                WolButton(
-                                  variant: WolButtonVariant.secondary,
-                                  size: WolButtonSize.sm,
-                                  onPressed: _applyInternalPreset,
-                                  child: const Text('LAN Preset (-i)'),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: WolInput(
-                                    controller: _defaultPortController,
-                                    label: 'Default Port',
-                                    placeholder: '9',
-                                    monospace: true,
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: WolInput(
-                                    controller: _defaultCountController,
-                                    label: 'Packet Count',
-                                    placeholder: '1',
-                                    monospace: true,
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'DEFAULT MODE',
-                              style: AppTypography.eyebrow,
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _SegmentBtn(
-                                    label: 'Magic Only (-m)',
-                                    selected:
-                                        _defaultWakeMode == WakeMode.magic,
-                                    onTap: () => setState(
-                                      () => _defaultWakeMode = WakeMode.magic,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: _SegmentBtn(
-                                    label: 'Full Chain (-f)',
-                                    selected: _defaultWakeMode == WakeMode.full,
-                                    onTap: () => setState(
-                                      () => _defaultWakeMode = WakeMode.full,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            WolInput(
-                              controller: _routerHostController,
-                              label: 'Router Base URL (for Full Mode)',
-                              placeholder: 'http://192.168.1.1',
-                              monospace: true,
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  flex: 2,
-                                  child: WolInput(
-                                    controller: _ubusPathController,
-                                    label: 'ubus Path',
-                                    placeholder: '/ubus',
-                                    monospace: true,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: WolInput(
-                                    controller: _timeoutController,
-                                    label: 'Timeout (s)',
-                                    placeholder: '10',
-                                    monospace: true,
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: WolInput(
-                                    controller: _routerUserController,
-                                    label: 'Router User',
-                                    placeholder: 'admin',
-                                    monospace: true,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: WolInput(
-                                    controller: _routerPassController,
-                                    label: 'Router Password',
-                                    placeholder: '••••••••',
-                                    obscureText: true,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Allow insecure TLS (-k)',
-                                    style: AppTypography.sans(
-                                      fontSize: 13,
-                                      color: AppColors.ash300,
-                                    ),
-                                  ),
-                                ),
-                                _PillSwitch(
-                                  value: _routerInsecureTls,
-                                  semanticsLabel: 'Allow insecure TLS',
-                                  onChanged: (val) =>
-                                      setState(() => _routerInsecureTls = val),
-                                ),
-                              ],
-                            ),
-                          ],
+                  if (_showRouterSection) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        WolButton(
+                          variant: WolButtonVariant.secondary,
+                          size: WolButtonSize.sm,
+                          onPressed: _applyOpenWrtDefaults,
+                          child: const Text('Use Script Defaults'),
                         ),
-                      ),
+                      ],
                     ),
-
-                    // Footer
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
-                      ),
-                      decoration: const BoxDecoration(
-                        color: AppColors.graphite950,
-                        border: Border(
-                          top: BorderSide(color: AppColors.graphite800),
+                    const SizedBox(height: 10),
+                    WolInput(
+                      controller: _routerHostController,
+                      label: 'Router Base URL',
+                      placeholder: 'http://192.168.1.1',
+                      monospace: true,
+                      error: _routerHostError,
+                      onChanged: (_) {
+                        if (_routerHostError != null) {
+                          setState(() => _routerHostError = null);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: WolInput(
+                            controller: _ubusPathController,
+                            label: 'ubus Path',
+                            placeholder: '/ubus',
+                            monospace: true,
+                          ),
                         ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: WolInput(
+                            controller: _timeoutController,
+                            label: 'Timeout (s)',
+                            placeholder: '10',
+                            monospace: true,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            error: _timeoutError,
+                            onChanged: (_) {
+                              if (_timeoutError != null) {
+                                setState(() => _timeoutError = null);
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: WolInput(
+                            controller: _routerUserController,
+                            label: 'Username',
+                            placeholder: 'admin',
+                            monospace: true,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: WolInput(
+                            controller: _routerPassController,
+                            label: 'Password',
+                            placeholder: '••••••••',
+                            obscureText: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(
+                        () => _routerInsecureTls = !_routerInsecureTls,
                       ),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          WolButton(
-                            onPressed: _saveAndClose,
-                            child: const Text('Done'),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Allow self-signed HTTPS certificates',
+                                  style: AppTypography.sans(
+                                    fontSize: 13,
+                                    color: AppColors.ash300,
+                                  ),
+                                ),
+                                Text(
+                                  'Enable only for trusted local router HTTPS without a CA cert.',
+                                  style: AppTypography.sans(
+                                    fontSize: 11,
+                                    color: AppColors.ash500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          _PillSwitch(
+                            value: _routerInsecureTls,
+                            semanticsLabel:
+                                'Allow self-signed HTTPS certificates',
+                            onChanged: (val) =>
+                                setState(() => _routerInsecureTls = val),
                           ),
                         ],
                       ),
                     ),
                   ],
-                ),
+                ],
               ),
             ),
           ),
-        ),
+          WolModalFooter(
+            children: [
+              WolButton(
+                variant: WolButtonVariant.ghost,
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Cancel'),
+              ),
+              WolButton(
+                isLoading: _isSaving,
+                onPressed: _saveAndClose,
+                child: const Text('Save Settings'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -539,21 +584,24 @@ class _SegmentBtn extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 36,
+        height: 38,
         alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: selected
               ? AppColors.busbar500.withValues(alpha: 0.15)
               : AppColors.graphite850,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: selected ? AppColors.busbar500 : AppColors.graphite700,
           ),
         ),
         child: Text(
           label,
-          style: AppTypography.mono(
-            fontSize: 11,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.sans(
+            fontSize: 12,
             fontWeight: FontWeight.w600,
             color: selected ? AppColors.busbar400 : AppColors.ash400,
           ),

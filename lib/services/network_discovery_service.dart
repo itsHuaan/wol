@@ -9,6 +9,20 @@ typedef InterfaceLister = Future<List<NetworkInterface>> Function({
   InternetAddressType type,
 });
 
+class LocalSubnetInfo {
+  const LocalSubnetInfo({
+    required this.interfaceName,
+    required this.localIp,
+    required this.subnetCidr,
+    required this.broadcastIp,
+  });
+
+  final String interfaceName;
+  final String localIp;
+  final String subnetCidr;
+  final String broadcastIp;
+}
+
 /// Discovers LAN devices natively using `dart:io` interfaces, safe `/proc/net/arp`
 /// inspection where permitted by the OS, and bounded subnet probing.
 /// Replaces the backend `/api/v1/network/devices/arp-table` and `refresh-arp` APIs.
@@ -22,6 +36,44 @@ class NetworkDiscoveryService {
   final String arpTablePath;
 
   static const List<int> _probePorts = [80, 443, 22, 445, 3389, 8080];
+
+  /// Returns active non-loopback IPv4 subnets for display and broadcast presets.
+  Future<List<LocalSubnetInfo>> getLocalSubnets() async {
+    final interfaces = await _safeListInterfaces();
+    return _extractSubnets(interfaces)
+        .map((s) => s.info)
+        .toList();
+  }
+
+  List<({LocalSubnetInfo info, String prefix, int selfHost})> _extractSubnets(
+    List<NetworkInterface> interfaces,
+  ) {
+    final subnets = <({LocalSubnetInfo info, String prefix, int selfHost})>[];
+    final seenPrefixes = <String>{};
+
+    for (final iface in interfaces) {
+      for (final addr in iface.addresses) {
+        if (addr.type != InternetAddressType.IPv4 || addr.isLoopback) continue;
+        final octets = addr.address.split('.');
+        if (octets.length != 4) continue;
+        final prefix = '${octets[0]}.${octets[1]}.${octets[2]}';
+        if (!seenPrefixes.add(prefix)) continue;
+
+        final selfHost = int.tryParse(octets[3]) ?? -1;
+        subnets.add((
+          info: LocalSubnetInfo(
+            interfaceName: iface.name,
+            localIp: addr.address,
+            subnetCidr: '$prefix.0/24',
+            broadcastIp: '$prefix.255',
+          ),
+          prefix: prefix,
+          selfHost: selfHost,
+        ));
+      }
+    }
+    return subnets;
+  }
 
   /// Scans active IPv4 subnets and merges OS neighbor/ARP entries when readable.
   Future<List<DiscoveredDevice>> discoverDevices({
@@ -118,35 +170,25 @@ class NetworkDiscoveryService {
     List<NetworkInterface> interfaces,
   ) async {
     final discovered = <DiscoveredDevice>[];
-    final seenSubnets = <String>{};
 
-    for (final iface in interfaces) {
-      for (final addr in iface.addresses) {
-        if (addr.type != InternetAddressType.IPv4 || addr.isLoopback) continue;
-        final octets = addr.address.split('.');
-        if (octets.length != 4) continue;
-        final prefix = '${octets[0]}.${octets[1]}.${octets[2]}';
-        if (!seenSubnets.add(prefix)) continue;
+    for (final subnet in _extractSubnets(interfaces)) {
+      final hosts = <String>[
+        for (var i = 1; i <= 254; i++)
+          if (i != subnet.selfHost) '${subnet.prefix}.$i',
+      ];
 
-        final selfHost = int.tryParse(octets[3]) ?? -1;
-        final hosts = <String>[
-          for (var i = 1; i <= 254; i++)
-            if (i != selfHost) '$prefix.$i',
-        ];
-
-        // Probe in bounded batches to avoid exhausting file descriptors.
-        const batchSize = 32;
-        for (var i = 0; i < hosts.length; i += batchSize) {
-          final batch = hosts.sublist(
-            i,
-            i + batchSize > hosts.length ? hosts.length : i + batchSize,
-          );
-          final results = await Future.wait(
-            batch.map((ip) => _probeHost(ip, iface.name)),
-          );
-          for (final item in results) {
-            if (item != null) discovered.add(item);
-          }
+      // Probe in bounded batches to avoid exhausting file descriptors.
+      const batchSize = 32;
+      for (var i = 0; i < hosts.length; i += batchSize) {
+        final batch = hosts.sublist(
+          i,
+          i + batchSize > hosts.length ? hosts.length : i + batchSize,
+        );
+        final results = await Future.wait(
+          batch.map((ip) => _probeHost(ip, subnet.info.interfaceName)),
+        );
+        for (final item in results) {
+          if (item != null) discovered.add(item);
         }
       }
     }

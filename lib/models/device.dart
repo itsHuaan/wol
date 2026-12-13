@@ -12,6 +12,7 @@ class Device {
     this.wakeMode = WakeMode.magic,
     this.createdAt,
     this.updatedAt,
+    this.lastWokenAt,
   });
 
   final String id;
@@ -36,6 +37,7 @@ class Device {
 
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final DateTime? lastWokenAt;
 
   Device copyWith({
     String? id,
@@ -49,6 +51,8 @@ class Device {
     WakeMode? wakeMode,
     DateTime? createdAt,
     DateTime? updatedAt,
+    DateTime? lastWokenAt,
+    bool clearLastWokenAt = false,
   }) {
     return Device(
       id: id ?? this.id,
@@ -61,6 +65,7 @@ class Device {
       wakeMode: wakeMode ?? this.wakeMode,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      lastWokenAt: clearLastWokenAt ? null : (lastWokenAt ?? this.lastWokenAt),
     );
   }
 
@@ -76,6 +81,7 @@ class Device {
       'wakeMode': wakeMode.wireValue,
       if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
       if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
+      if (lastWokenAt != null) 'lastWokenAt': lastWokenAt!.toIso8601String(),
     };
   }
 
@@ -111,6 +117,9 @@ class Device {
           : null,
       updatedAt: json['updatedAt'] != null
           ? DateTime.tryParse(json['updatedAt'].toString())
+          : null,
+      lastWokenAt: json['lastWokenAt'] != null
+          ? DateTime.tryParse(json['lastWokenAt'].toString())
           : null,
     );
   }

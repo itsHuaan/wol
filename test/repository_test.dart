@@ -53,6 +53,12 @@ void main() {
       expect(afterUpdate.first.name, 'nas-updated');
       expect(afterUpdate.first.port, 9);
 
+      final wokenTime = DateTime(2026, 12, 13, 15, 30);
+      final woken = await repo.recordWake(added.id, at: wokenTime);
+      expect(woken?.lastWokenAt, wokenTime);
+      expect((await repo.loadDevices()).first.lastWokenAt, wokenTime);
+      expect(await repo.recordWake('missing-id'), isNull);
+
       await repo.deleteDevice(added.id);
       expect(await repo.loadDevices(), isEmpty);
     });

@@ -1,9 +1,8 @@
-import 'dart:ui';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import 'wol_button.dart';
+import 'wol_modal.dart';
 
 Future<bool> showWolConfirmDialog({
   required BuildContext context,
@@ -12,39 +11,15 @@ Future<bool> showWolConfirmDialog({
   String confirmLabel = 'Confirm',
   bool destructive = false,
 }) async {
-  final result = await showGeneralDialog<bool>(
+  final result = await showWolModal<bool>(
     context: context,
-    barrierDismissible: true,
     barrierLabel: 'Dismiss dialog',
-    barrierColor: AppColors.graphite950.withValues(alpha: 0.8),
-    transitionDuration: const Duration(milliseconds: 200),
-    pageBuilder: (dialogContext, _, _) {
-      return _ConfirmDialogContent(
-        title: title,
-        message: message,
-        confirmLabel: confirmLabel,
-        destructive: destructive,
-      );
-    },
-    transitionBuilder: (_, animation, _, child) {
-      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-      return BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: 4 * curved.value,
-          sigmaY: 4 * curved.value,
-        ),
-        child: FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.95, end: 1.0).animate(curved),
-            child: Transform.translate(
-              offset: Offset(0, (1 - curved.value) * 10),
-              child: child,
-            ),
-          ),
-        ),
-      );
-    },
+    builder: (_) => _ConfirmDialogContent(
+      title: title,
+      message: message,
+      confirmLabel: confirmLabel,
+      destructive: destructive,
+    ),
   );
   return result == true;
 }
@@ -134,23 +109,27 @@ class _ConfirmDialogContent extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      WolButton(
-                        variant: WolButtonVariant.ghost,
-                        onPressed: () => Navigator.of(context).pop(false),
-                        child: const Text('Cancel'),
-                      ),
-                      const SizedBox(width: 12),
-                      WolButton(
-                        variant: destructive
-                            ? WolButtonVariant.destructive
-                            : WolButtonVariant.primary,
-                        onPressed: () => Navigator.of(context).pop(true),
-                        child: Text(confirmLabel),
-                      ),
-                    ],
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 12,
+                      runSpacing: 10,
+                      children: [
+                        WolButton(
+                          variant: WolButtonVariant.ghost,
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text('Cancel'),
+                        ),
+                        WolButton(
+                          variant: destructive
+                              ? WolButtonVariant.destructive
+                              : WolButtonVariant.primary,
+                          onPressed: () => Navigator.of(context).pop(true),
+                          child: Text(confirmLabel),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

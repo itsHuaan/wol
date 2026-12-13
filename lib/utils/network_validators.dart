@@ -41,3 +41,18 @@ bool isValidRouterUrl(String rawUrl) {
       (uri.scheme == 'http' || uri.scheme == 'https') &&
       uri.host.isNotEmpty;
 }
+
+bool isBroadcastHost(String rawHost) {
+  final host = normalizeHostInput(rawHost);
+  if (host == '255.255.255.255') return true;
+  final parsed = InternetAddress.tryParse(host);
+  if (parsed == null || parsed.type != InternetAddressType.IPv4) return false;
+  return parsed.rawAddress.last == 255;
+}
+
+String? subnetBroadcastForIp(String rawIp) {
+  final parsed = InternetAddress.tryParse(rawIp.trim());
+  if (parsed == null || parsed.type != InternetAddressType.IPv4) return null;
+  final bytes = parsed.rawAddress;
+  return '${bytes[0]}.${bytes[1]}.${bytes[2]}.255';
+}
