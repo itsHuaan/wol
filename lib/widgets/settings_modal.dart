@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/app_settings.dart';
+import '../services/app_update_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/network_validators.dart';
 import 'wol_button.dart';
@@ -67,7 +68,6 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   late String _wanRouterPassword;
 
   late final TextEditingController _routerHostController;
-  late final TextEditingController _ubusPathController;
   late final TextEditingController _routerUserController;
   late final TextEditingController _routerPassController;
   late final TextEditingController _timeoutController;
@@ -75,10 +75,15 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   String? _timeoutError;
   String? _routerHostError;
   String? _saveError;
+  late final Future<String?> _appVersion;
 
   @override
   void initState() {
     super.initState();
+    _appVersion = AppUpdateService()
+        .getInstalledVersion()
+        .then<String?>((version) => version)
+        .catchError((_) => null);
     final s = widget.initialSettings;
     _syncArpWithWake = s.syncArpWithWake;
     _internalNetwork = s.internalNetwork;
@@ -92,7 +97,6 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     _wanRouterPassword = s.routerPassword;
 
     _routerHostController = TextEditingController(text: s.activeRouterHost);
-    _ubusPathController = TextEditingController(text: s.routerUbusPath);
     _routerUserController = TextEditingController(text: s.activeRouterUser);
     _routerPassController = TextEditingController(text: s.activeRouterPassword);
     _timeoutController = TextEditingController(
@@ -103,7 +107,6 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   @override
   void dispose() {
     _routerHostController.dispose();
-    _ubusPathController.dispose();
     _routerUserController.dispose();
     _routerPassController.dispose();
     _timeoutController.dispose();
@@ -141,9 +144,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
         syncArpWithWake: _syncArpWithWake,
         internalNetwork: _internalNetwork,
         routerHost: _internalNetwork ? _wanRouterHost : rawRouterHost,
-        routerUbusPath: _ubusPathController.text.trim().isEmpty
-            ? '/ubus'
-            : _ubusPathController.text.trim(),
+        routerUbusPath: '/ubus',
         routerUser: _internalNetwork
             ? _wanRouterUser
             : _routerUserController.text.trim(),
@@ -201,7 +202,6 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   Future<void> _toggleSyncArpWithWake() async {
     final enabled = !_syncArpWithWake;
     setState(() => _syncArpWithWake = enabled);
-    if (enabled) await _setRouterSectionExpanded(true);
   }
 
   Future<void> _checkForUpdates() async {
@@ -389,7 +389,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                     WolInput(
                       controller: _routerHostController,
                       label: 'Router Base URL',
-                      placeholder: 'http://192.168.1.1',
+                      placeholder: 'http://192.168.1.1/ubus',
                       monospace: true,
                       error: _routerHostError,
                       onChanged: (_) {
@@ -399,39 +399,6 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                       },
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: WolInput(
-                            controller: _ubusPathController,
-                            label: 'ubus Path',
-                            placeholder: '/ubus',
-                            monospace: true,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: WolInput(
-                            controller: _timeoutController,
-                            label: 'Timeout (s)',
-                            placeholder: '10',
-                            monospace: true,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            error: _timeoutError,
-                            onChanged: (_) {
-                              if (_timeoutError != null) {
-                                setState(() => _timeoutError = null);
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
                     const SizedBox(height: 12),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -454,6 +421,21 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 12),
+                    WolInput(
+                      controller: _timeoutController,
+                      label: 'Timeout (s)',
+                      placeholder: '10',
+                      monospace: true,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      error: _timeoutError,
+                      onChanged: (_) {
+                        if (_timeoutError != null) {
+                          setState(() => _timeoutError = null);
+                        }
+                      },
                     ),
                     const SizedBox(height: 14),
                     GestureDetector(
@@ -497,6 +479,19 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                       ),
                     ),
                   ],
+                  const SizedBox(height: 16),
+                  FutureBuilder<String?>(
+                    future: _appVersion,
+                    builder: (context, snapshot) => Text(
+                      snapshot.data == null
+                          ? 'Version unavailable'
+                          : 'Version ${snapshot.data}',
+                      style: AppTypography.mono(
+                        fontSize: 11,
+                        color: AppColors.ash500,
+                      ),
+                    ),
+                  ),
                   if (widget.showUpdateChecker) ...[
                     const SizedBox(height: 20),
                     const Divider(color: AppColors.graphite800, height: 1),

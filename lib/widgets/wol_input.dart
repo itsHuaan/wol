@@ -159,9 +159,9 @@ class _WolInputState extends State<WolInput> {
                       setState(() => _showPassword = !_showPassword),
                   tooltip: _showPassword ? 'Hide password' : 'Show password',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 44,
-                    minHeight: 44,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 38,
+                    height: 38,
                   ),
                   icon: Icon(
                     _showPassword ? Icons.visibility_off : Icons.visibility,

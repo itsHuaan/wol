@@ -8,13 +8,13 @@ class AppSettings {
     this.defaultWakeMode = WakeMode.magic,
     this.defaultPort = 55559,
     this.defaultPacketCount = 1,
-    this.routerHost = 'http://itshuaan.ddns.net',
+    this.routerHost = 'http://itshuaan.ddns.net/ubus',
     this.routerUbusPath = '/ubus',
     this.routerUser = 'assist',
     this.routerPassword = '',
     this.routerInsecureTls = false,
     this.requestTimeoutSeconds = 10,
-    this.internalRouterHost = 'http://192.168.1.1',
+    this.internalRouterHost = 'http://192.168.1.1/ubus',
     this.internalRouterUser = 'admin',
     this.internalRouterPassword = '',
   });
@@ -129,7 +129,7 @@ class AppSettings {
       defaultWakeMode: WakeMode.fromString(json['defaultWakeMode']?.toString()),
       defaultPort: (port >= 1 && port <= 65535) ? port : 55559,
       defaultPacketCount: count >= 1 ? count : 1,
-      routerHost: json['routerHost']?.toString() ?? 'http://itshuaan.ddns.net',
+      routerHost: json['routerHost']?.toString() ?? 'http://itshuaan.ddns.net/ubus',
       routerUbusPath: (json['routerUbusPath']?.toString().isNotEmpty ?? false)
           ? json['routerUbusPath'].toString()
           : '/ubus',
@@ -137,7 +137,7 @@ class AppSettings {
       routerPassword: json['routerPassword']?.toString() ?? '',
       routerInsecureTls: json['routerInsecureTls'] == true,
       requestTimeoutSeconds: timeout >= 1 ? timeout : 10,
-      internalRouterHost: json['internalRouterHost']?.toString() ?? 'http://192.168.1.1',
+      internalRouterHost: json['internalRouterHost']?.toString() ?? 'http://192.168.1.1/ubus',
       internalRouterUser: json['internalRouterUser']?.toString() ?? 'admin',
       internalRouterPassword: json['internalRouterPassword']?.toString() ?? '',
     );

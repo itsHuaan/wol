@@ -34,6 +34,17 @@ class AppUpdateService {
 
   final HttpClient Function() _createHttpClient;
 
+  Future<String> getInstalledVersion() async {
+    final appInfo = await _platform.invokeMapMethod<String, dynamic>(
+      'getAppInfo',
+    );
+    final version = appInfo?['versionName']?.toString().trim() ?? '';
+    if (version.isEmpty) {
+      throw const FormatException('Could not read app version.');
+    }
+    return version;
+  }
+
   Future<AppUpdateRelease?> checkForUpdate() async {
     final appInfo = await _platform.invokeMapMethod<String, dynamic>(
       'getAppInfo',

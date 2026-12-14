@@ -223,15 +223,14 @@ class WolService {
       );
     }
 
-    final baseUrl = settings.activeRouterHost.trim().replaceAll(
+    final configuredUrl = settings.activeRouterHost.trim().replaceAll(
       RegExp(r'/+$'),
       '',
     );
-    final rawPath = settings.routerUbusPath.trim().replaceAll(
-      RegExp(r'^/+'),
-      '',
-    );
-    final ubusUri = Uri.parse('$baseUrl/${rawPath.isEmpty ? 'ubus' : rawPath}');
+    final ubusUrl = configuredUrl.endsWith('/ubus')
+        ? configuredUrl
+        : '$configuredUrl/ubus';
+    final ubusUri = Uri.parse(ubusUrl);
     final timeout = Duration(
       seconds: settings.requestTimeoutSeconds.clamp(1, 60),
     );

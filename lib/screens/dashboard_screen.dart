@@ -261,7 +261,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Future<void> _openSettingsModal() async {
     final routerSectionExpanded = await widget.settingsRepository
-        .loadRouterSectionExpanded(fallback: _settings.syncArpWithWake);
+        .loadRouterSectionExpanded();
     if (!mounted) return;
     await showSettingsModal(
       context: context,
@@ -523,9 +523,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                               ),
                             ),
                           ),
-                          if (!_settings.syncArpWithWake)
-                            SafeArea(
-                              top: false,
+                          SafeArea(
+                            top: false,
+                            child: Visibility(
+                              visible: !_settings.syncArpWithWake,
+                              maintainState: true,
+                              maintainAnimation: true,
+                              maintainSize: true,
                               child: Center(
                                 child: ConstrainedBox(
                                   constraints: const BoxConstraints(
