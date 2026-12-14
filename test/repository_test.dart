@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wol/models/app_settings.dart';
 import 'package:wol/models/wake_mode.dart';
 import 'package:wol/repositories/device_repository.dart';
 import 'package:wol/repositories/local_storage.dart';
@@ -91,6 +92,24 @@ void main() {
       expect(reloaded.routerHost, 'http://192.168.1.1');
       expect(reloaded.routerInsecureTls, isTrue);
     });
+
+    test(
+      'router section visibility persists separately from router settings',
+      () async {
+        final repo = SettingsRepository(storage: storage);
+        expect(await repo.loadRouterSectionExpanded(), isFalse);
+
+        await repo.saveRouterSectionExpanded(true);
+        expect(await repo.loadRouterSectionExpanded(), isTrue);
+
+        await repo.saveSettings(const AppSettings(routerHost: 'http://router'));
+        expect(await repo.loadRouterSectionExpanded(), isTrue);
+
+        await repo.saveRouterSectionExpanded(false);
+        expect(await repo.loadRouterSectionExpanded(), isFalse);
+        expect((await repo.loadSettings()).routerHost, 'http://router');
+      },
+    );
 
     test(
       'corrupt device JSON is reported without replacing stored data',

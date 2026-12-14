@@ -89,7 +89,7 @@ class _WolInputState extends State<WolInput> {
         ],
         AnimatedContainer(
           duration: const Duration(milliseconds: 120),
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: const BoxConstraints(minHeight: 44),
           decoration: BoxDecoration(
             color: AppColors.graphite900.withValues(alpha: 0.7),
             borderRadius: BorderRadius.circular(8),
@@ -160,8 +160,8 @@ class _WolInputState extends State<WolInput> {
                   tooltip: _showPassword ? 'Hide password' : 'Show password',
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
-                    minWidth: 38,
-                    minHeight: 38,
+                    minWidth: 44,
+                    minHeight: 44,
                   ),
                   icon: Icon(
                     _showPassword ? Icons.visibility_off : Icons.visibility,

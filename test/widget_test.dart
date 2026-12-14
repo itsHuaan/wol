@@ -169,94 +169,86 @@ void main() {
     },
   );
 
-  testWidgets(
-    'mobile device selection, setup guide, and settings work on narrow screen',
-    (WidgetTester tester) async {
-      await tester.binding.setSurfaceSize(const Size(390, 844));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets('mobile device selection and settings work on narrow screen', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final storage = MemoryLocalStorage();
-      final deviceRepo = DeviceRepository(storage: storage);
-      await deviceRepo.addDevice(
-        name: 'Workstation',
-        macAddress: 'D8:5E:D3:99:60:74',
-        host: '192.168.1.255',
-        port: 9,
-      );
-      await deviceRepo.addDevice(
-        name: 'Media Server',
-        macAddress: '00:11:22:33:44:55',
-        host: '255.255.255.255',
-        port: 9,
-      );
-      final settingsRepo = SettingsRepository(storage: storage);
-      final wolService = _StubWolService();
+    final storage = MemoryLocalStorage();
+    final deviceRepo = DeviceRepository(storage: storage);
+    await deviceRepo.addDevice(
+      name: 'Workstation',
+      macAddress: 'D8:5E:D3:99:60:74',
+      host: '192.168.1.255',
+      port: 9,
+    );
+    await deviceRepo.addDevice(
+      name: 'Media Server',
+      macAddress: '00:11:22:33:44:55',
+      host: '255.255.255.255',
+      port: 9,
+    );
+    final settingsRepo = SettingsRepository(storage: storage);
+    final wolService = _StubWolService();
 
-      await tester.pumpWidget(
-        buildTestApp(
-          size: const Size(390, 844),
-          deviceRepo: deviceRepo,
-          settingsRepo: settingsRepo,
-          wolService: wolService,
-        ),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      buildTestApp(
+        size: const Size(390, 844),
+        deviceRepo: deviceRepo,
+        settingsRepo: settingsRepo,
+        wolService: wolService,
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      // Both devices are immediately visible with clear Wake buttons
-      expect(find.text('Workstation'), findsOneWidget);
-      expect(find.text('Media Server'), findsNothing);
-      expect(find.text('Wake Device'), findsNothing);
-      await tester.tap(find.text('Workstation'));
-      await tester.pumpAndSettle();
-      expect(find.text('Media Server'), findsOneWidget);
-      await tester.tap(find.text('Media Server'));
-      await tester.pumpAndSettle();
-      expect(find.text('Media Server'), findsOneWidget);
+    // Both devices are immediately visible with clear Wake buttons
+    expect(find.text('Workstation'), findsOneWidget);
+    expect(find.text('Media Server'), findsNothing);
+    expect(find.text('Wake Device'), findsNothing);
+    await tester.tap(find.text('Workstation'));
+    await tester.pumpAndSettle();
+    expect(find.text('Media Server'), findsOneWidget);
+    await tester.tap(find.text('Media Server'));
+    await tester.pumpAndSettle();
+    expect(find.text('Media Server'), findsOneWidget);
 
-      // Filter devices by name
-      // Mobile view selects one saved device at a time instead of showing cards.
+    // Filter devices by name
+    // Mobile view selects one saved device at a time instead of showing cards.
 
-      // Open Setup Guide
-      await tester.tap(find.byTooltip('Setup Guide'));
-      await tester.pumpAndSettle();
-      expect(find.text('How Wake-on-LAN Works'), findsOneWidget);
-      await tester.tap(find.text('Got it'));
-      await tester.pumpAndSettle();
+    // Settings: toggling and cancelling discards changes
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync ARP Refresh with Wake'));
+    await tester.pump();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
 
-      // Settings: toggling and cancelling discards changes
-      await tester.tap(find.byTooltip('Settings'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Sync ARP Refresh with Wake'));
-      await tester.pump();
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+    // Scroll to footer scan bar — it should still exist after cancelling Settings
+    expect(find.text('Refresh ARP cache'), findsOneWidget);
 
-      // Scroll to footer scan bar — it should still exist after cancelling Settings
-      expect(find.text('Refresh ARP cache'), findsOneWidget);
+    // Settings: toggling and saving hides manual scan bar
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync ARP Refresh with Wake'));
+    await tester.pump();
+    await tester.tap(find.text('Save Settings'));
+    await tester.pumpAndSettle();
 
-      // Settings: toggling and saving hides manual scan bar
-      await tester.tap(find.byTooltip('Settings'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Sync ARP Refresh with Wake'));
-      await tester.pump();
-      await tester.tap(find.text('Save Settings'));
-      await tester.pumpAndSettle();
+    expect(find.text('Refresh ARP cache'), findsNothing);
 
-      expect(find.text('Refresh ARP cache'), findsNothing);
+    // Scroll back up to wake Workstation on mobile
+    await tester.tap(find.text('Media Server'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Workstation').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.power_settings_new).last);
+    await tester.pump();
+    expect(wolService.wokenDevices.length, 1);
+    expect(wolService.wokenDevices.first.name, 'Workstation');
 
-      // Scroll back up to wake Workstation on mobile
-      await tester.tap(find.text('Media Server'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Workstation').last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.power_settings_new).last);
-      await tester.pump();
-      expect(wolService.wokenDevices.length, 1);
-      expect(wolService.wokenDevices.first.name, 'Workstation');
-
-      await tester.pump(const Duration(seconds: 6));
-    },
-  );
+    await tester.pump(const Duration(seconds: 6));
+  });
 
   testWidgets(
     'DiscoverModal suggests subnet broadcast and ConfirmDialog deletes',

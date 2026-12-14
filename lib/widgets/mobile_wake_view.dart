@@ -113,8 +113,6 @@ class _MobileWakeViewState extends State<MobileWakeView>
 
     final isTransmitting = _status == _WakeStatus.transmitting;
     final isSent = _status == _WakeStatus.sent;
-    final host = device.host.trim().isEmpty ? '255.255.255.255' : device.host;
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableHeight = constraints.maxHeight.isFinite
@@ -153,102 +151,91 @@ class _MobileWakeViewState extends State<MobileWakeView>
                 ),
               ],
             ),
-            PopupMenuButton<String>(
-              enabled: !isTransmitting,
-              initialValue: device.id,
-              onSelected: (id) => setState(() {
-                _selectedDeviceId = id;
-                _status = _WakeStatus.standby;
-                _resetTimer?.cancel();
-              }),
-              itemBuilder: (context) => [
-                for (final item in widget.devices)
-                  PopupMenuItem<String>(
-                    value: item.id,
-                    child: SizedBox(
-                      width: 250,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppColors.graphite900.withValues(alpha: 0.8),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.graphite700),
+              ),
+              child: DropdownButton<String>(
+                value: device.id,
+                isExpanded: true,
+                underline: const SizedBox.shrink(),
+                dropdownColor: AppColors.graphite850,
+                iconEnabledColor: AppColors.ash500,
+                style: AppTypography.sans(fontSize: 14, color: AppColors.frost),
+                selectedItemBuilder: (context) => [
+                  for (final item in widget.devices)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Row(
                         children: [
-                          Text(
-                            item.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 250),
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: isTransmitting || isSent
+                                  ? AppColors.phosphor
+                                  : AppColors.busbar500,
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                          Text(
-                            '${item.host}:${item.port}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.mono(
-                              fontSize: 10,
-                              color: AppColors.ash500,
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.sans(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.frost,
+                                  ),
+                                ),
+                                Text(
+                                  '${item.macAddress} · ${item.host}:${item.port}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.mono(
+                                    fontSize: 10,
+                                    color: AppColors.ash500,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-              ],
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 11,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.graphite900.withValues(alpha: 0.8),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.graphite700),
-                ),
-                child: Row(
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: isTransmitting || isSent
-                            ? AppColors.phosphor
-                            : AppColors.busbar500,
-                        shape: BoxShape.circle,
+                ],
+                items: [
+                  for (final item in widget.devices)
+                    DropdownMenuItem<String>(
+                      value: item.id,
+                      child: Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            device.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.sans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.frost,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${device.macAddress} · $host:${device.port}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.mono(
-                              fontSize: 10,
-                              color: AppColors.ash500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(
-                      Icons.keyboard_arrow_down,
-                      color: AppColors.ash500,
-                    ),
-                  ],
-                ),
+                ],
+                onChanged: isTransmitting
+                    ? null
+                    : (id) {
+                        if (id == null) return;
+                        setState(() {
+                          _selectedDeviceId = id;
+                          _status = _WakeStatus.standby;
+                          _resetTimer?.cancel();
+                        });
+                      },
               ),
             ),
             Expanded(

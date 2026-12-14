@@ -21,7 +21,6 @@ import '../widgets/mobile_wake_view.dart';
 import '../widgets/settings_modal.dart';
 import '../widgets/toast_overlay.dart';
 import '../widgets/wol_button.dart';
-import '../widgets/wol_help_modal.dart';
 
 /// Unified responsive Wake-on-LAN dashboard across mobile and desktop screens.
 class DashboardScreen extends StatefulWidget {
@@ -90,11 +89,6 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (mounted) {
         _skeletonPulseController.stop();
         setState(() => _isLoading = false);
-        if (Platform.isAndroid) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _checkForAppUpdates(silent: true);
-          });
-        }
       }
     }
   }
@@ -266,9 +260,17 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _openSettingsModal() async {
+    final routerSectionExpanded = await widget.settingsRepository
+        .loadRouterSectionExpanded(fallback: _settings.syncArpWithWake);
+    if (!mounted) return;
     await showSettingsModal(
       context: context,
       initialSettings: _settings,
+      initialRouterSectionExpanded: routerSectionExpanded,
+      onRouterSectionExpandedChanged:
+          widget.settingsRepository.saveRouterSectionExpanded,
+      showUpdateChecker: Platform.isAndroid,
+      onCheckForUpdates: () => _checkForAppUpdates(),
       onSave: (updated) async {
         await widget.settingsRepository.saveSettings(updated);
         if (mounted) {
@@ -297,11 +299,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
-  Future<void> _openHelpModal() async {
-    await showWolHelpModal(context: context);
-  }
-
-  Future<void> _checkForAppUpdates({bool silent = false}) async {
+  Future<void> _checkForAppUpdates() async {
     if (_isCheckingForUpdates) return;
     _isCheckingForUpdates = true;
     try {
@@ -309,7 +307,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       final release = await updateService.checkForUpdate();
       if (!mounted) return;
       if (release == null) {
-        if (!silent) widget.toastController.success('WOL is up to date');
+        widget.toastController.success('WOL is up to date');
         return;
       }
       await showAppUpdateDialog(
@@ -318,7 +316,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         release: release,
       );
     } catch (error) {
-      if (mounted && !silent) {
+      if (mounted) {
         widget.toastController.error('Could not check for updates: $error');
       }
     } finally {
@@ -410,14 +408,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                               ),
                               Tooltip(
                                 message: _settings.internalNetwork
-                                    ? 'Internal LAN router profile'
-                                    : 'External internet router profile',
+                                    ? 'LAN router profile'
+                                    : 'WAN router profile',
                                 child: Semantics(
                                   button: true,
                                   label: 'Network mode',
                                   value: _settings.internalNetwork
                                       ? 'LAN'
-                                      : 'External',
+                                      : 'WAN',
                                   child: SizedBox(
                                     height: 32,
                                     child: Material(
@@ -443,14 +441,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                           alignment: Alignment.center,
                                           child: Text(
                                             _settings.internalNetwork
-                                                ? (width < 480
-                                                      ? 'LAN'
-                                                      : 'INTERNAL · LAN')
-                                                : (width < 480
-                                                      ? (width < 360
-                                                            ? 'EXT'
-                                                            : 'EXTERNAL')
-                                                      : 'EXTERNAL · INTERNET'),
+                                                ? (width < 480 ? 'LAN' : 'LAN')
+                                                : (width < 480 ? 'WAN' : 'WAN'),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: AppTypography.sans(
@@ -469,45 +461,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                               SizedBox(
                                 width: width < 360 ? 32 : 44,
                                 height: 44,
-                                child: IconButton(
-                                  padding: EdgeInsets.zero,
-                                  tooltip: 'Setup Guide',
-                                  onPressed: _openHelpModal,
-                                  icon: const Icon(
-                                    Icons.help_outline,
-                                    size: 20,
-                                    color: AppColors.ash400,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(
-                                width: width < 360 ? 32 : 44,
-                                height: 44,
                                 child: Platform.isAndroid
                                     ? PopupMenuButton<String>(
-                                        tooltip: 'Settings and updates',
+                                        tooltip: 'Settings',
                                         onSelected: (value) {
                                           if (value == 'settings') {
                                             _openSettingsModal();
-                                          } else if (value == 'updates') {
-                                            _checkForAppUpdates();
                                           }
                                         },
                                         itemBuilder: (context) => [
-                                          if (Platform.isAndroid)
-                                            const PopupMenuItem(
-                                              value: 'updates',
-                                              child: Row(
-                                                children: [
-                                                  Icon(
-                                                    Icons.system_update_alt,
-                                                    size: 18,
-                                                  ),
-                                                  SizedBox(width: 10),
-                                                  Text('Check for updates'),
-                                                ],
-                                              ),
-                                            ),
                                           const PopupMenuItem(
                                             value: 'settings',
                                             child: Row(
@@ -853,20 +815,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 14),
-                WolButton(
-                  variant: WolButtonVariant.ghost,
-                  size: WolButtonSize.sm,
-                  onPressed: _openHelpModal,
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.help_outline, size: 14),
-                      SizedBox(width: 6),
-                      Text('How Wake-on-LAN works'),
-                    ],
-                  ),
                 ),
               ],
             ),
