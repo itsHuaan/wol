@@ -344,55 +344,45 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final hostField = WolInput(
-                        controller: _hostController,
-                        label: 'Device IP or Hostname',
-                        placeholder: '192.168.1.50 or host.ddns.net',
-                        monospace: true,
-                        error: _hostError,
-                        textInputAction: TextInputAction.next,
-                        onChanged: (_) {
-                          if (_hostError != null) {
-                            setState(() => _hostError = null);
-                          }
-                        },
-                      );
-                      final portField = WolInput(
-                        controller: _portController,
-                        label: 'UDP Port',
-                        placeholder: widget.settings.defaultPort.toString(),
-                        monospace: true,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        error: _portError,
-                        onChanged: (_) {
-                          if (_portError != null) {
-                            setState(() => _portError = null);
-                          }
-                        },
-                      );
-                      if (constraints.maxWidth < 400) {
-                        return Column(
-                          children: [
-                            hostField,
-                            const SizedBox(height: 12),
-                            portField,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: WolInput(
+                          controller: _hostController,
+                          label: 'Device IP or Hostname',
+                          placeholder: '192.168.1.50 or host.ddns.net',
+                          monospace: true,
+                          error: _hostError,
+                          textInputAction: TextInputAction.next,
+                          onChanged: (_) {
+                            if (_hostError != null) {
+                              setState(() => _hostError = null);
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: WolInput(
+                          controller: _portController,
+                          label: 'UDP Port',
+                          placeholder: widget.settings.defaultPort.toString(),
+                          monospace: true,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
                           ],
-                        );
-                      }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 3, child: hostField),
-                          const SizedBox(width: 12),
-                          Expanded(child: portField),
-                        ],
-                      );
-                    },
+                          error: _portError,
+                          onChanged: (_) {
+                            if (_portError != null) {
+                              setState(() => _portError = null);
+                            }
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                   if (discoveredIp != null) ...[
                     const SizedBox(height: 8),

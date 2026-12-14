@@ -105,21 +105,25 @@ class _MobileWakeViewState extends State<MobileWakeView>
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         children: [
-          if (selected)
-            Container(
-              width: 8,
-              height: 8,
-              decoration: const BoxDecoration(
-                color: AppColors.busbar400,
-                shape: BoxShape.circle,
-              ),
-            )
-          else
-            const Icon(
-              Icons.computer_outlined,
-              size: 17,
-              color: AppColors.ash400,
+          SizedBox(
+            width: 17,
+            child: Center(
+              child: selected
+                  ? Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: AppColors.busbar400,
+                        shape: BoxShape.circle,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.computer_outlined,
+                      size: 17,
+                      color: AppColors.ash400,
+                    ),
             ),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
