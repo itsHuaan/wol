@@ -212,6 +212,8 @@ void main() {
     await tester.tap(find.text('Media Server'));
     await tester.pumpAndSettle();
     expect(find.text('Media Server'), findsOneWidget);
+    expect(find.text('255.255.255.255 · UDP 9'), findsOneWidget);
+    expect(find.text('00:11:22:33:44:55'), findsOneWidget);
 
     // Filter devices by name
     // Mobile view selects one saved device at a time instead of showing cards.

@@ -96,6 +96,73 @@ class _MobileWakeViewState extends State<MobileWakeView>
     });
   }
 
+  Widget _deviceDropdownEntry(Device item, {required bool selected}) {
+    final host = item.host.trim().isEmpty
+        ? '255.255.255.255'
+        : item.host.trim();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          if (selected)
+            Container(
+              width: 8,
+              height: 8,
+              decoration: const BoxDecoration(
+                color: AppColors.busbar400,
+                shape: BoxShape.circle,
+              ),
+            )
+          else
+            const Icon(
+              Icons.computer_outlined,
+              size: 17,
+              color: AppColors.ash400,
+            ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.sans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.frost,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$host · UDP ${item.port}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.mono(
+                    fontSize: 10,
+                    color: AppColors.ash400,
+                  ),
+                ),
+                Text(
+                  item.macAddress,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.mono(
+                    fontSize: 9,
+                    color: AppColors.ash500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final device = _selectedDevice;
@@ -122,6 +189,9 @@ class _MobileWakeViewState extends State<MobileWakeView>
         final wakeButtonSize = isShortWindow
             ? 64.0
             : (availableHeight * 0.22).clamp(132.0, 176.0);
+        final dropdownWidth = constraints.maxWidth > 360
+            ? 360.0
+            : constraints.maxWidth;
         return Column(
           children: [
             Row(
@@ -162,67 +232,28 @@ class _MobileWakeViewState extends State<MobileWakeView>
               child: DropdownButton<String>(
                 value: device.id,
                 isExpanded: true,
+                itemHeight: null,
+                menuWidth: dropdownWidth,
+                menuMaxHeight: MediaQuery.sizeOf(context).height * 0.6,
+                borderRadius: BorderRadius.circular(10),
+                elevation: 12,
                 underline: const SizedBox.shrink(),
                 dropdownColor: AppColors.graphite850,
                 iconEnabledColor: AppColors.ash500,
+                icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                alignment: AlignmentDirectional.centerStart,
                 style: AppTypography.sans(fontSize: 14, color: AppColors.frost),
                 selectedItemBuilder: (context) => [
                   for (final item in widget.devices)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Row(
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 250),
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: isTransmitting || isSent
-                                  ? AppColors.phosphor
-                                  : AppColors.busbar500,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 11),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.sans(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.frost,
-                                  ),
-                                ),
-                                Text(
-                                  '${item.macAddress} · ${item.host}:${item.port}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.mono(
-                                    fontSize: 10,
-                                    color: AppColors.ash500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    _deviceDropdownEntry(item, selected: item.id == device.id),
                 ],
                 items: [
                   for (final item in widget.devices)
                     DropdownMenuItem<String>(
                       value: item.id,
-                      child: Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: _deviceDropdownEntry(
+                        item,
+                        selected: item.id == device.id,
                       ),
                     ),
                 ],

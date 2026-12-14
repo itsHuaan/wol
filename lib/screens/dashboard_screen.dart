@@ -461,45 +461,16 @@ class _DashboardScreenState extends State<DashboardScreen>
                               SizedBox(
                                 width: width < 360 ? 32 : 44,
                                 height: 44,
-                                child: Platform.isAndroid
-                                    ? PopupMenuButton<String>(
-                                        tooltip: 'Settings',
-                                        onSelected: (value) {
-                                          if (value == 'settings') {
-                                            _openSettingsModal();
-                                          }
-                                        },
-                                        itemBuilder: (context) => [
-                                          const PopupMenuItem(
-                                            value: 'settings',
-                                            child: Row(
-                                              children: [
-                                                Icon(
-                                                  Icons.settings_outlined,
-                                                  size: 18,
-                                                ),
-                                                SizedBox(width: 10),
-                                                Text('Settings'),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                        child: const Icon(
-                                          Icons.settings_outlined,
-                                          size: 20,
-                                          color: AppColors.ash400,
-                                        ),
-                                      )
-                                    : IconButton(
-                                        tooltip: 'Settings',
-                                        padding: EdgeInsets.zero,
-                                        onPressed: _openSettingsModal,
-                                        icon: const Icon(
-                                          Icons.settings_outlined,
-                                          size: 20,
-                                          color: AppColors.ash400,
-                                        ),
-                                      ),
+                                child: IconButton(
+                                  tooltip: 'Settings',
+                                  padding: EdgeInsets.zero,
+                                  onPressed: _openSettingsModal,
+                                  icon: const Icon(
+                                    Icons.settings_outlined,
+                                    size: 20,
+                                    color: AppColors.ash400,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
