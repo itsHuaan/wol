@@ -89,7 +89,7 @@ class _WolInputState extends State<WolInput> {
         ],
         AnimatedContainer(
           duration: const Duration(milliseconds: 120),
-          constraints: const BoxConstraints(minHeight: 44),
+          height: 44,
           decoration: BoxDecoration(
             color: AppColors.graphite900.withValues(alpha: 0.7),
             borderRadius: BorderRadius.circular(8),
@@ -125,6 +125,12 @@ class _WolInputState extends State<WolInput> {
                   onChanged: widget.onChanged,
                   textInputAction: widget.textInputAction,
                   onSubmitted: widget.onSubmitted,
+                  strutStyle: const StrutStyle(
+                    fontSize: 14,
+                    height: 1,
+                    forceStrutHeight: true,
+                  ),
+                  textAlignVertical: TextAlignVertical.center,
                   style: useMono
                       ? AppTypography.mono(fontSize: 14, color: AppColors.frost)
                       : AppTypography.sans(

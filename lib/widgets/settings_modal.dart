@@ -385,20 +385,45 @@ class _SettingsDialogState extends State<_SettingsDialog> {
 
                   if (_showRouterSection) ...[
                     const SizedBox(height: 12),
-                    const SizedBox(height: 2),
-                    WolInput(
-                      controller: _routerHostController,
-                      label: 'Router Base URL',
-                      placeholder: 'http://192.168.1.1/ubus',
-                      monospace: true,
-                      error: _routerHostError,
-                      onChanged: (_) {
-                        if (_routerHostError != null) {
-                          setState(() => _routerHostError = null);
-                        }
-                      },
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: WolInput(
+                            controller: _routerHostController,
+                            label: 'Router Base URL',
+                            placeholder: 'http://192.168.1.1/ubus',
+                            monospace: true,
+                            error: _routerHostError,
+                            onChanged: (_) {
+                              if (_routerHostError != null) {
+                                setState(() => _routerHostError = null);
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: WolInput(
+                            controller: _timeoutController,
+                            label: 'Timeout (s)',
+                            placeholder: '10',
+                            monospace: true,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            error: _timeoutError,
+                            onChanged: (_) {
+                              if (_timeoutError != null) {
+                                setState(() => _timeoutError = null);
+                              }
+                            },
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
                     const SizedBox(height: 12),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -421,21 +446,6 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 12),
-                    WolInput(
-                      controller: _timeoutController,
-                      label: 'Timeout (s)',
-                      placeholder: '10',
-                      monospace: true,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      error: _timeoutError,
-                      onChanged: (_) {
-                        if (_timeoutError != null) {
-                          setState(() => _timeoutError = null);
-                        }
-                      },
                     ),
                     const SizedBox(height: 14),
                     GestureDetector(
@@ -479,19 +489,6 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  FutureBuilder<String?>(
-                    future: _appVersion,
-                    builder: (context, snapshot) => Text(
-                      snapshot.data == null
-                          ? 'Version unavailable'
-                          : 'Version ${snapshot.data}',
-                      style: AppTypography.mono(
-                        fontSize: 11,
-                        color: AppColors.ash500,
-                      ),
-                    ),
-                  ),
                   if (widget.showUpdateChecker) ...[
                     const SizedBox(height: 20),
                     const Divider(color: AppColors.graphite800, height: 1),
@@ -531,6 +528,20 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               ),
             ),
           WolModalFooter(
+            leading: FutureBuilder<String?>(
+              future: _appVersion,
+              builder: (context, snapshot) => Text(
+                snapshot.data == null
+                    ? 'Version unavailable'
+                    : 'v${snapshot.data}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.mono(
+                  fontSize: 11,
+                  color: AppColors.ash500,
+                ),
+              ),
+            ),
             children: [
               WolButton(
                 variant: WolButtonVariant.ghost,

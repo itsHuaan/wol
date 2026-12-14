@@ -186,9 +186,11 @@ class WolModalFooter extends StatelessWidget {
   const WolModalFooter({
     super.key,
     required this.children,
+    this.leading,
   });
 
   final List<Widget> children;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -201,13 +203,26 @@ class WolModalFooter extends StatelessWidget {
           top: BorderSide(color: AppColors.graphite800),
         ),
       ),
-      child: Wrap(
-        alignment: WrapAlignment.end,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 10,
-        children: children,
-      ),
+      child: leading == null
+          ? Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 10,
+              children: children,
+            )
+          : Row(
+              children: [
+                Expanded(child: leading!),
+                const SizedBox(width: 8),
+                ...[
+                  for (var i = 0; i < children.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    children[i],
+                  ],
+                ],
+              ],
+            ),
     );
   }
 }
