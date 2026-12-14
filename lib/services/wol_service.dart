@@ -244,7 +244,7 @@ class WolService {
       final token = await _routerLogin(
         client: client,
         ubusUri: ubusUri,
-        referer: baseUrl,
+        referer: configuredUrl,
         username: settings.activeRouterUser.trim(),
         password: settings.activeRouterPassword,
         timeout: timeout,
@@ -253,7 +253,7 @@ class WolService {
       await _routerApplyPortfwd(
         client: client,
         ubusUri: ubusUri,
-        referer: baseUrl,
+        referer: configuredUrl,
         token: token,
         timeout: timeout,
       );
