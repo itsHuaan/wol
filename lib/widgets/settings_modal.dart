@@ -258,14 +258,10 @@ class _SettingsDialogState extends State<_SettingsDialog> {
       maxWidth: 720,
       fullPage: true,
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: MainAxisSize.max,
         children: [
-          const WolModalHeader(
-            title: 'Settings',
-            leadingIcon: Icons.settings_outlined,
-            backButton: true,
-          ),
-          Flexible(
+          const WolModalHeader(title: 'Settings', backButton: true),
+          Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -410,6 +406,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               ),
             ),
           WolModalFooter(
+            transparent: true,
             leading: FutureBuilder<String?>(
               future: _appVersion,
               builder: (context, snapshot) => Text(

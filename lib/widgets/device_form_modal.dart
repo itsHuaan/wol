@@ -258,14 +258,14 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
       maxWidth: 720,
       fullPage: true,
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: MainAxisSize.max,
         children: [
           WolModalHeader(
             eyebrow: _isEditing ? 'EDIT DEVICE' : 'ADD DEVICE',
             title: _isEditing ? 'Edit Device' : 'New Device',
             backButton: true,
           ),
-          Flexible(
+          Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -540,6 +540,7 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
             ),
           ),
           WolModalFooter(
+            transparent: true,
             children: [
               WolButton(
                 variant: WolButtonVariant.ghost,

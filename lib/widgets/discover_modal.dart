@@ -138,7 +138,7 @@ class _DiscoverDialogState extends State<_DiscoverDialog>
       maxWidth: 860,
       fullPage: true,
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: MainAxisSize.max,
         children: [
           WolModalHeader(
             eyebrow: 'LOCAL NETWORK SCAN',
@@ -184,7 +184,7 @@ class _DiscoverDialogState extends State<_DiscoverDialog>
                 ),
               ),
             ),
-          Flexible(
+          Expanded(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: _buildBody(),

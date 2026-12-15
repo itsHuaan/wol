@@ -59,26 +59,34 @@ class WolModalShell extends StatelessWidget {
         backgroundColor: colors.canvas,
         resizeToAvoidBottomInset: true,
         body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxWidth),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: isWide ? 20 : 0),
-                child: Material(
-                  color: colors.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      isWide ? OneUiRadius.panel : 0,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final pageWidth = constraints.maxWidth > maxWidth
+                  ? maxWidth
+                  : constraints.maxWidth;
+              return Center(
+                child: SizedBox(
+                  width: pageWidth,
+                  height: constraints.maxHeight,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: isWide ? 20 : 0),
+                    child: Material(
+                      color: colors.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          isWide ? OneUiRadius.panel : 0,
+                        ),
+                        side: isWide
+                            ? BorderSide(color: colors.border)
+                            : BorderSide.none,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: child,
                     ),
-                    side: isWide
-                        ? BorderSide(color: colors.border)
-                        : BorderSide.none,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: SizedBox.expand(child: child),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       );
@@ -142,9 +150,23 @@ class WolModalHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 20, 14, 14),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          if (leadingIcon != null) ...[
+          if (backButton)
+            SizedBox(
+              width: 44,
+              height: 44,
+              child: IconButton(
+                onPressed: onClose ?? () => Navigator.of(context).maybePop(),
+                tooltip: 'Back',
+                icon: Icon(
+                  Icons.arrow_back_rounded,
+                  size: 21,
+                  color: colors.textSecondary,
+                ),
+              ),
+            ),
+          if (!backButton && leadingIcon != null) ...[
             Container(
               width: 38,
               height: 38,
@@ -188,19 +210,20 @@ class WolModalHeader extends StatelessWidget {
             ),
           ),
           if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-          SizedBox(
-            width: 44,
-            height: 44,
-            child: IconButton(
-              onPressed: onClose ?? () => Navigator.of(context).pop(),
-              tooltip: backButton ? 'Back' : 'Close dialog',
-              icon: Icon(
-                backButton ? Icons.arrow_back_rounded : Icons.close_rounded,
-                size: 20,
-                color: colors.textSecondary,
+          if (!backButton)
+            SizedBox(
+              width: 44,
+              height: 44,
+              child: IconButton(
+                onPressed: onClose ?? () => Navigator.of(context).pop(),
+                tooltip: 'Close dialog',
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 20,
+                  color: colors.textSecondary,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -210,10 +233,16 @@ class WolModalHeader extends StatelessWidget {
 /// Shared dialog footer bar using [Wrap] so action buttons stay comfortable
 /// across mobile viewports and larger text scales.
 class WolModalFooter extends StatelessWidget {
-  const WolModalFooter({super.key, required this.children, this.leading});
+  const WolModalFooter({
+    super.key,
+    required this.children,
+    this.leading,
+    this.transparent = false,
+  });
 
   final List<Widget> children;
   final Widget? leading;
+  final bool transparent;
 
   @override
   Widget build(BuildContext context) {
@@ -221,10 +250,12 @@ class WolModalFooter extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),
-      decoration: BoxDecoration(
-        color: colors.surfaceElevated,
-        border: Border(top: BorderSide(color: colors.divider)),
-      ),
+      decoration: transparent
+          ? null
+          : BoxDecoration(
+              color: colors.surfaceElevated,
+              border: Border(top: BorderSide(color: colors.divider)),
+            ),
       child: leading == null
           ? Wrap(
               alignment: WrapAlignment.end,
