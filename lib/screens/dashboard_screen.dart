@@ -520,8 +520,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                               ),
                             ),
                           ),
-                          if (!_settings.syncArpWithWake)
-                            SafeArea(
+                          Visibility(
+                            visible: !_settings.syncArpWithWake,
+                            maintainState: true,
+                            maintainAnimation: true,
+                            maintainSize: true,
+                            child: SafeArea(
                               top: false,
                               child: Center(
                                 child: ConstrainedBox(
@@ -538,7 +542,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     child: ArpRefreshBar(
                                       onRefresh: _handleRefreshArpFooter,
                                       lastRefreshedAt: _settings.lastArpRefresh,
-                                    ),
+                              ),
+                            ),
                                   ),
                                 ),
                               ),
