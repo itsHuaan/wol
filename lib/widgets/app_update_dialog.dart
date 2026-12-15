@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/app_update_service.dart';
 import '../theme/app_theme.dart';
+import 'one_ui_components.dart';
 import 'wol_button.dart';
 import 'wol_modal.dart';
 
@@ -54,7 +55,8 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         await widget.updateService.openInstallPermissionSettings();
         if (mounted) {
           setState(() {
-            _status = 'Allow installs from WOL in Android settings, then tap Install update again.';
+            _status =
+                'Allow installs from WOL in Android settings, then tap Install update again.';
           });
         }
         return;
@@ -78,7 +80,8 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         await widget.updateService.openInstallPermissionSettings();
         if (mounted) {
           setState(() {
-            _status = 'Allow installs from WOL in Android settings, then tap Install update again.';
+            _status =
+                'Allow installs from WOL in Android settings, then tap Install update again.';
           });
         }
         return;
@@ -99,6 +102,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.oneUi;
     final releaseNotes = widget.release.releaseNotes.isEmpty
         ? 'No release notes were provided.'
         : widget.release.releaseNotes;
@@ -111,80 +115,105 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
           const WolModalHeader(
             eyebrow: 'UPDATE AVAILABLE',
             title: 'New WOL version',
-            leadingIcon: Icons.system_update_alt,
+            leadingIcon: Icons.system_update_alt_rounded,
           ),
           Flexible(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Version ${widget.release.version}',
-                    style: AppTypography.sans(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.frost,
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceVariant.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(OneUiRadius.control),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${widget.release.fileName} · ${_formatBytes(widget.release.fileSize)}',
-                    style: AppTypography.mono(
-                      fontSize: 11,
-                      color: AppColors.ash500,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              'Version ${widget.release.version}',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                            const Spacer(),
+                            OneUiBadge(
+                              label: _formatBytes(widget.release.fileSize),
+                              monospace: true,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          widget.release.fileName,
+                          style: AppTypography.mono(
+                            fontSize: 12,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text('RELEASE NOTES', style: AppTypography.eyebrow),
+                  Text(
+                    'Release notes',
+                    style: AppTypography.sectionLabel(context),
+                  ),
                   const SizedBox(height: 8),
                   SelectableText(
                     releaseNotes,
-                    style: AppTypography.sans(
-                      fontSize: 13,
-                      color: AppColors.ash300,
-                      height: 1.45,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: colors.textSecondary,
+                      height: 1.5,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   Text(
                     'Android may ask you to allow WOL to install apps from this source before it opens the installer.',
-                    style: AppTypography.sans(
-                      fontSize: 11,
-                      color: AppColors.ash500,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.textTertiary,
                       height: 1.4,
                     ),
                   ),
                   if (_isWorking && _downloadedApkPath == null) ...[
                     const SizedBox(height: 16),
-                    LinearProgressIndicator(
-                      value: _progress,
-                      minHeight: 4,
-                      backgroundColor: AppColors.graphite800,
-                      color: AppColors.busbar500,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(OneUiRadius.pill),
+                      child: LinearProgressIndicator(
+                        value: _progress,
+                        minHeight: 6,
+                        backgroundColor: colors.surfaceVariant,
+                        color: colors.primary,
+                      ),
                     ),
                     if (_totalBytes > 0) ...[
                       const SizedBox(height: 6),
                       Text(
                         '${_formatBytes(_receivedBytes)} / ${_formatBytes(_totalBytes)}',
                         style: AppTypography.mono(
-                          fontSize: 10,
-                          color: AppColors.ash500,
+                          fontSize: 11,
+                          color: colors.textTertiary,
                         ),
                       ),
                     ],
                   ],
                   if (_status != null || _error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error ?? _status!,
-                      style: AppTypography.sans(
-                        fontSize: 12,
-                        color: _error == null
-                            ? AppColors.busbar400
-                            : AppColors.alarm400,
-                        height: 1.4,
-                      ),
+                    const SizedBox(height: 14),
+                    OneUiInfoBanner(
+                      message: _error ?? _status!,
+                      isError: _error != null,
+                      icon: _error != null
+                          ? Icons.error_outline_rounded
+                          : Icons.info_outline_rounded,
                     ),
                   ],
                 ],
@@ -194,10 +223,9 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
           WolModalFooter(
             children: [
               WolButton(
-                variant: WolButtonVariant.ghost,
-                onPressed: _isWorking
-                    ? null
-                    : () => Navigator.of(context).pop(),
+                variant: WolButtonVariant.secondary,
+                onPressed:
+                    _isWorking ? null : () => Navigator.of(context).pop(),
                 child: const Text('Later'),
               ),
               WolButton(

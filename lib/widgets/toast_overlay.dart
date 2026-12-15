@@ -73,7 +73,8 @@ class ToastController extends ChangeNotifier {
   }
 }
 
-/// Replicates react-hot-toast bottom-right styling from App.jsx.
+/// Floating One UI toast overlay positioned cleanly above bottom bars on mobile
+/// and anchored bottom-right on tablet/desktop.
 class ToastOverlay extends StatelessWidget {
   const ToastOverlay({
     super.key,
@@ -95,17 +96,27 @@ class ToastOverlay extends StatelessWidget {
             final toasts = controller.toasts;
             if (toasts.isEmpty) return const SizedBox.shrink();
 
+            final size = MediaQuery.sizeOf(context);
+            final isNarrow = size.width < OneUiBreakpoints.tablet;
+            final bottomOffset =
+                isNarrow && size.height >= OneUiBreakpoints.ultraShortWindow
+                    ? 84.0
+                    : 18.0;
+
             return Positioned(
               left: 16,
               right: 16,
-              bottom: 16,
+              bottom: bottomOffset,
               child: SafeArea(
                 child: Align(
-                  alignment: Alignment.bottomRight,
+                  alignment:
+                      isNarrow ? Alignment.bottomCenter : Alignment.bottomRight,
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 360),
+                    constraints: const BoxConstraints(maxWidth: 400),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                      crossAxisAlignment: isNarrow
+                          ? CrossAxisAlignment.center
+                          : CrossAxisAlignment.end,
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         for (final toast in toasts) ...[
@@ -137,10 +148,11 @@ class _ToastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.oneUi;
     final (icon, iconColor) = switch (toast.type) {
-      ToastType.success => (Icons.check_circle, AppColors.phosphor),
-      ToastType.error => (Icons.cancel, AppColors.alarm500),
-      ToastType.info => (Icons.info, AppColors.busbar500),
+      ToastType.success => (Icons.check_circle_rounded, colors.success),
+      ToastType.error => (Icons.error_rounded, colors.danger),
+      ToastType.info => (Icons.info_rounded, colors.primary),
     };
 
     return TweenAnimationBuilder<double>(
@@ -151,7 +163,7 @@ class _ToastCard extends StatelessWidget {
         return Opacity(
           opacity: value,
           child: Transform.translate(
-            offset: Offset(0, (1 - value) * 12),
+            offset: Offset(0, (1 - value) * 10),
             child: child,
           ),
         );
@@ -161,30 +173,28 @@ class _ToastCard extends StatelessWidget {
         child: GestureDetector(
           onTap: onDismiss,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: AppColors.graphite850,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.graphite700),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x66000000),
-                  blurRadius: 20,
-                  offset: Offset(0, 8),
-                ),
-              ],
+              color: colors.surfaceElevated,
+              borderRadius: BorderRadius.circular(22),
+              border: colors.isDark
+                  ? Border.all(color: colors.border)
+                  : Border.all(color: colors.divider),
+              boxShadow: colors.floatingShadow,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 18, color: iconColor),
+                Icon(icon, size: 20, color: iconColor),
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
                     toast.message,
-                    style: AppTypography.mono(
-                      fontSize: 13,
-                      color: AppColors.frost,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textPrimary,
+                      height: 1.35,
                     ),
                   ),
                 ),

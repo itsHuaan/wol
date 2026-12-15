@@ -184,7 +184,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     String? prefillHost,
     String? prefillDiscoveredIp,
   }) async {
-    await showDeviceFormModal(
+    await openDeviceFormPage(
       context: context,
       prefillMacAddress: prefillMac,
       prefillHost: prefillHost,
@@ -208,7 +208,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _openEditModal(Device device) async {
-    await showDeviceFormModal(
+    await openDeviceFormPage(
       context: context,
       initialDevice: device,
       settings: _settings,
@@ -259,12 +259,13 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _openDiscoverModal() async {
-    await showDiscoverModal(
+    await openDiscoverPage(
       context: context,
       existingDevices: _devices,
       onScan: () => widget.discoveryService.discoverDevices(activeProbe: true),
       onGetSubnets: () => widget.discoveryService.getLocalSubnets(),
       onSelect: (discovered) {
+        Navigator.of(context).pop();
         _openAddModal(
           prefillMac: discovered.macAddress ?? '',
           prefillDiscoveredIp: discovered.ipAddress,
@@ -274,7 +275,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _openSettingsModal() async {
-    await showSettingsModal(
+    await openSettingsPage(
       context: context,
       initialSettings: _settings,
       showUpdateChecker: Platform.isAndroid,
@@ -316,8 +317,9 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.oneUi;
     return Scaffold(
-      backgroundColor: AppColors.graphite950,
+      backgroundColor: colors.canvas,
       body: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
@@ -326,7 +328,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           final isLg = width >= 1024;
           final isXl = width >= 1280;
 
-          final headerHorizontalPadding = isLg ? 48.0 : (isMd ? 32.0 : 16.0);
+          final headerHorizontalPadding = isLg ? 48.0 : (isMd ? 32.0 : 20.0);
           final mainHorizontalPadding = isMd ? 32.0 : 16.0;
 
           return Column(
@@ -334,19 +336,17 @@ class _DashboardScreenState extends State<DashboardScreen>
               // Sticky Top Bar with SafeArea support for Android notches/status bar
               ClipRect(
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                   child: Container(
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      color: AppColors.graphite950.withValues(alpha: 0.88),
-                      border: const Border(
-                        bottom: BorderSide(color: AppColors.graphite800),
-                      ),
+                      color: colors.chrome.withValues(alpha: 0.94),
+                      border: Border(bottom: BorderSide(color: colors.divider)),
                     ),
                     child: SafeArea(
                       bottom: false,
                       child: SizedBox(
-                        height: 56,
+                        height: 64,
                         child: Padding(
                           padding: EdgeInsets.symmetric(
                             horizontal: headerHorizontalPadding,
@@ -354,16 +354,16 @@ class _DashboardScreenState extends State<DashboardScreen>
                           child: Row(
                             children: [
                               Container(
-                                width: 30,
-                                height: 30,
+                                width: 38,
+                                height: 38,
                                 decoration: BoxDecoration(
-                                  color: AppColors.busbar500,
-                                  borderRadius: BorderRadius.circular(7),
+                                  color: colors.primary,
+                                  borderRadius: BorderRadius.circular(13),
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.power_settings_new,
-                                  size: 17,
-                                  color: AppColors.graphite950,
+                                  size: 20,
+                                  color: colors.onPrimary,
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -373,10 +373,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     Text(
                                       'WOL',
                                       style: AppTypography.sans(
-                                        fontSize: 15,
+                                        fontSize: 17,
                                         fontWeight: FontWeight.w700,
-                                        letterSpacing: 1.8,
-                                        color: AppColors.frost,
+                                        letterSpacing: 0.4,
+                                        color: colors.textPrimary,
                                       ),
                                     ),
                                     if (isSm) ...[
@@ -388,7 +388,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                           overflow: TextOverflow.ellipsis,
                                           style: AppTypography.sans(
                                             fontSize: 13,
-                                            color: AppColors.ash500,
+                                            color: colors.textTertiary,
                                           ),
                                         ),
                                       ),
@@ -409,43 +409,55 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   child: Material(
                                     color: Colors.transparent,
                                     child: InkWell(
-                                      borderRadius: BorderRadius.circular(7),
+                                      borderRadius: BorderRadius.circular(
+                                        OneUiRadius.pill,
+                                      ),
                                       onTap: () => _setSyncArpWithWake(
                                         !_settings.syncArpWithWake,
                                       ),
                                       child: Container(
-                                        height: 30,
-                                        padding: const EdgeInsets.symmetric(horizontal: 7),
+                                        height: 36,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: _settings.syncArpWithWake
-                                              ? AppColors.busbar500.withValues(alpha: 0.14)
-                                              : AppColors.graphite850,
-                                          borderRadius: BorderRadius.circular(7),
+                                              ? colors.primarySoft
+                                              : colors.surfaceVariant,
+                                          borderRadius: BorderRadius.circular(
+                                            OneUiRadius.pill,
+                                          ),
                                           border: Border.all(
                                             color: _settings.syncArpWithWake
-                                                ? AppColors.busbar500.withValues(alpha: 0.5)
-                                                : AppColors.graphite700,
+                                                ? colors.primary.withValues(
+                                                    alpha: 0.45,
+                                                  )
+                                                : colors.border,
                                           ),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             Icon(
-                                              _settings.syncArpWithWake ? Icons.sync : Icons.bolt,
+                                              _settings.syncArpWithWake
+                                                  ? Icons.sync
+                                                  : Icons.bolt,
                                               size: 14,
                                               color: _settings.syncArpWithWake
-                                                  ? AppColors.busbar400
-                                                  : AppColors.ash400,
+                                                  ? colors.primary
+                                                  : colors.textSecondary,
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
-                                              _settings.syncArpWithWake ? 'FULL' : 'PACKET',
+                                              _settings.syncArpWithWake
+                                                  ? 'FULL'
+                                                  : 'PACKET',
                                               style: AppTypography.sans(
                                                 fontSize: 9,
                                                 fontWeight: FontWeight.w700,
                                                 color: _settings.syncArpWithWake
-                                                    ? AppColors.busbar400
-                                                    : AppColors.ash400,
+                                                    ? colors.primary
+                                                    : colors.textSecondary,
                                               ),
                                             ),
                                           ],
@@ -462,10 +474,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   tooltip: 'Settings',
                                   padding: EdgeInsets.zero,
                                   onPressed: _openSettingsModal,
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.settings_outlined,
                                     size: 20,
-                                    color: AppColors.ash400,
+                                    color: colors.textSecondary,
                                   ),
                                 ),
                               ),
@@ -542,12 +554,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     child: ArpRefreshBar(
                                       onRefresh: _handleRefreshArpFooter,
                                       lastRefreshedAt: _settings.lastArpRefresh,
-                              ),
-                            ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
+                          ),
                         ],
                       ),
                     );
@@ -565,12 +577,16 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildSectionHeader() {
+    final colors = context.oneUi;
     final titleBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text('DEVICES', style: AppTypography.eyebrow),
-        const SizedBox(height: 6),
+        Text(
+          'Your devices',
+          style: AppTypography.pageTitle(context, compact: true),
+        ),
+        const SizedBox(height: 8),
         Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -579,9 +595,9 @@ class _DashboardScreenState extends State<DashboardScreen>
             Text(
               _isLoading ? '—' : '${_devices.length}',
               style: AppTypography.sans(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: AppColors.frost,
+                fontSize: 22,
+                fontWeight: FontWeight.w600,
+                color: colors.textPrimary,
                 height: 1.0,
               ),
             ),
@@ -589,9 +605,9 @@ class _DashboardScreenState extends State<DashboardScreen>
             Text(
               _devices.length == 1 ? 'saved' : 'saved',
               style: AppTypography.sans(
-                fontSize: 15,
+                fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: AppColors.ash500,
+                color: colors.textSecondary,
               ),
             ),
           ],

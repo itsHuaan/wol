@@ -4,24 +4,26 @@ import '../models/device.dart';
 import '../models/discovered_device.dart';
 import '../services/network_discovery_service.dart';
 import '../theme/app_theme.dart';
+import 'one_ui_components.dart';
 import 'wol_button.dart';
 import 'wol_input.dart';
 import 'wol_modal.dart';
 
-Future<void> showDiscoverModal({
+Future<void> openDiscoverPage({
   required BuildContext context,
   required Future<List<DiscoveredDevice>> Function() onScan,
   Future<List<LocalSubnetInfo>> Function()? onGetSubnets,
   List<Device> existingDevices = const [],
   required ValueChanged<DiscoveredDevice> onSelect,
 }) async {
-  await showWolModal<void>(
-    context: context,
-    builder: (_) => _DiscoverDialog(
-      onScan: onScan,
-      onGetSubnets: onGetSubnets,
-      existingDevices: existingDevices,
-      onSelect: onSelect,
+  await Navigator.of(context).push<void>(
+    OneUiPageRoute<void>(
+      builder: (_) => _DiscoverDialog(
+        onScan: onScan,
+        onGetSubnets: onGetSubnets,
+        existingDevices: existingDevices,
+        onSelect: onSelect,
+      ),
     ),
   );
 }
@@ -84,10 +86,7 @@ class _DiscoverDialogState extends State<_DiscoverDialog>
       final subnetsFuture = widget.onGetSubnets != null
           ? widget.onGetSubnets!()
           : Future<List<LocalSubnetInfo>>.value(const []);
-      final results = await Future.wait([
-        widget.onScan(),
-        subnetsFuture,
-      ]);
+      final results = await Future.wait([widget.onScan(), subnetsFuture]);
       if (mounted) {
         setState(() {
           _devices = results[0] as List<DiscoveredDevice>;
@@ -136,13 +135,15 @@ class _DiscoverDialogState extends State<_DiscoverDialog>
         : null;
 
     return WolModalShell(
-      maxWidth: 640,
+      maxWidth: 860,
+      fullPage: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           WolModalHeader(
             eyebrow: 'LOCAL NETWORK SCAN',
             title: 'Scan Local Network',
+            backButton: true,
             trailing: WolButton(
               variant: WolButtonVariant.secondary,
               size: WolButtonSize.sm,
@@ -244,7 +245,10 @@ class _DiscoverDialogState extends State<_DiscoverDialog>
             Text(
               _error!,
               textAlign: TextAlign.center,
-              style: AppTypography.sans(fontSize: 14, color: AppColors.alarm400),
+              style: AppTypography.sans(
+                fontSize: 14,
+                color: AppColors.alarm400,
+              ),
             ),
             const SizedBox(height: 16),
             WolButton(

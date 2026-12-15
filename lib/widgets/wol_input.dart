@@ -1,8 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
+/// Rounded tonal One UI text field preserving the existing [WolInput] contract.
 class WolInput extends StatefulWidget {
   const WolInput({
     super.key,
@@ -70,47 +71,55 @@ class _WolInputState extends State<WolInput> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.oneUi;
     final hasError = widget.error != null && widget.error!.isNotEmpty;
     final useMono = widget.monospace || widget.obscureText;
 
     final borderColor = hasError
-        ? AppColors.alarm500
+        ? colors.danger
         : _hasFocus
-        ? AppColors.busbar500.withValues(alpha: 0.6)
-        : AppColors.graphite700;
+            ? colors.primary
+            : Colors.transparent;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         if (widget.label != null) ...[
-          Text(widget.label!.toUpperCase(), style: AppTypography.eyebrow),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              widget.label!,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: hasError ? colors.danger : colors.textSecondary,
+              ),
+            ),
+          ),
           const SizedBox(height: 6),
         ],
         AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          height: 44,
+          duration: const Duration(milliseconds: 140),
+          constraints: const BoxConstraints(minHeight: 48),
           decoration: BoxDecoration(
-            color: AppColors.graphite900.withValues(alpha: 0.7),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: borderColor),
-            boxShadow: _hasFocus
-                ? [
-                    BoxShadow(
-                      color:
-                          (hasError ? AppColors.alarm500 : AppColors.busbar500)
-                              .withValues(alpha: 0.25),
-                      blurRadius: 0,
-                      spreadRadius: 2,
-                    ),
-                  ]
-                : null,
+            color: colors.surfaceVariant.withValues(
+              alpha: colors.isDark ? 0.85 : 0.8,
+            ),
+            borderRadius: BorderRadius.circular(OneUiRadius.input),
+            border: Border.all(
+              color: borderColor,
+              width: hasError || _hasFocus ? 1.5 : 1,
+            ),
           ),
           child: Row(
             children: [
               if (widget.prefix != null) ...[
-                const SizedBox(width: 10),
-                widget.prefix!,
+                const SizedBox(width: 12),
+                IconTheme.merge(
+                  data: IconThemeData(color: colors.textTertiary, size: 18),
+                  child: widget.prefix!,
+                ),
               ],
               Expanded(
                 child: TextField(
@@ -125,35 +134,33 @@ class _WolInputState extends State<WolInput> {
                   onChanged: widget.onChanged,
                   textInputAction: widget.textInputAction,
                   onSubmitted: widget.onSubmitted,
-                  strutStyle: const StrutStyle(
-                    fontSize: 14,
-                    height: 1,
-                    forceStrutHeight: true,
-                  ),
                   textAlignVertical: TextAlignVertical.center,
                   style: useMono
-                      ? AppTypography.mono(fontSize: 14, color: AppColors.frost)
-                      : AppTypography.sans(
+                      ? AppTypography.mono(
                           fontSize: 14,
-                          color: AppColors.frost,
+                          color: colors.textPrimary,
+                        )
+                      : TextStyle(
+                          fontSize: 15,
+                          color: colors.textPrimary,
                         ),
                   decoration: InputDecoration(
                     isDense: true,
                     counterText: '',
                     border: InputBorder.none,
                     contentPadding: EdgeInsets.symmetric(
-                      horizontal: widget.prefix != null ? 8 : 12,
-                      vertical: 10,
+                      horizontal: widget.prefix != null ? 10 : 14,
+                      vertical: 13,
                     ),
                     hintText: widget.placeholder,
                     hintStyle: useMono
                         ? AppTypography.mono(
                             fontSize: 14,
-                            color: AppColors.ash500,
+                            color: colors.textTertiary,
                           )
-                        : AppTypography.sans(
+                        : TextStyle(
                             fontSize: 14,
-                            color: AppColors.ash500,
+                            color: colors.textTertiary,
                           ),
                   ),
                 ),
@@ -166,30 +173,46 @@ class _WolInputState extends State<WolInput> {
                   tooltip: _showPassword ? 'Hide password' : 'Show password',
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
-                    width: 38,
-                    height: 38,
+                    width: 44,
+                    height: 44,
                   ),
                   icon: Icon(
-                    _showPassword ? Icons.visibility_off : Icons.visibility,
-                    size: 16,
-                    color: AppColors.ash500,
+                    _showPassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 19,
+                    color: colors.textSecondary,
                   ),
                 ),
             ],
           ),
         ),
         if (hasError) ...[
-          const SizedBox(height: 4),
-          Text(
-            widget.error!,
-            style: AppTypography.mono(fontSize: 12, color: AppColors.alarm400),
+          const SizedBox(height: 5),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              widget.error!,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: colors.danger,
+              ),
+            ),
           ),
         ] else if (widget.helperText != null &&
             widget.helperText!.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            widget.helperText!,
-            style: AppTypography.sans(fontSize: 11, color: AppColors.ash500),
+          const SizedBox(height: 5),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              widget.helperText!,
+              style: TextStyle(
+                fontSize: 12,
+                color: colors.textTertiary,
+                height: 1.35,
+              ),
+            ),
           ),
         ],
       ],

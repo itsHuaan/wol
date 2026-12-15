@@ -5,28 +5,30 @@ import '../models/app_settings.dart';
 import '../services/app_update_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/network_validators.dart';
+import 'one_ui_components.dart';
 import 'wol_button.dart';
 import 'wol_input.dart';
 import 'wol_modal.dart';
 
-Future<void> showSettingsModal({
+Future<void> openSettingsPage({
   required BuildContext context,
   required AppSettings initialSettings,
   required Future<void> Function(AppSettings updated) onSave,
   required Future<void> Function() onCheckForUpdates,
   required bool showUpdateChecker,
 }) async {
-  await showWolModal<void>(
-    context: context,
-    barrierLabel: 'Close settings',
-    builder: (_) => _SettingsDialog(
-      initialSettings: initialSettings,
-      onSave: onSave,
-      onCheckForUpdates: onCheckForUpdates,
-      showUpdateChecker: showUpdateChecker,
+  await Navigator.of(context).push<void>(
+    OneUiPageRoute<void>(
+      builder: (_) => _SettingsDialog(
+        initialSettings: initialSettings,
+        onSave: onSave,
+        onCheckForUpdates: onCheckForUpdates,
+        showUpdateChecker: showUpdateChecker,
+      ),
     ),
   );
 }
+
 class _SettingsDialog extends StatefulWidget {
   const _SettingsDialog({
     required this.initialSettings,
@@ -76,8 +78,12 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     _lanRouterHostController = TextEditingController(
       text: _baseUrlFromStored(s.internalRouterHost),
     );
-    _lanRouterUserController = TextEditingController(text: s.internalRouterUser);
-    _lanRouterPassController = TextEditingController(text: s.internalRouterPassword);
+    _lanRouterUserController = TextEditingController(
+      text: s.internalRouterUser,
+    );
+    _lanRouterPassController = TextEditingController(
+      text: s.internalRouterPassword,
+    );
     _wanRouterHostController = TextEditingController(
       text: _baseUrlFromStored(s.routerHost),
     );
@@ -124,7 +130,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
       _wanRouterHostError = wanRouterHostErr;
     });
 
-    if (timeoutErr != null || lanRouterHostErr != null || wanRouterHostErr != null) {
+    if (timeoutErr != null ||
+        lanRouterHostErr != null ||
+        wanRouterHostErr != null) {
       return;
     }
 
@@ -213,9 +221,23 @@ class _SettingsDialogState extends State<_SettingsDialog> {
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: WolInput(controller: userController, label: 'Username', placeholder: 'admin', monospace: true)),
+          Expanded(
+            child: WolInput(
+              controller: userController,
+              label: 'Username',
+              placeholder: 'admin',
+              monospace: true,
+            ),
+          ),
           const SizedBox(width: 12),
-          Expanded(child: WolInput(controller: passwordController, label: 'Password', placeholder: '••••••••', obscureText: true)),
+          Expanded(
+            child: WolInput(
+              controller: passwordController,
+              label: 'Password',
+              placeholder: '••••••••',
+              obscureText: true,
+            ),
+          ),
         ],
       ),
     ],
@@ -233,13 +255,15 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   @override
   Widget build(BuildContext context) {
     return WolModalShell(
-      maxWidth: 480,
+      maxWidth: 720,
+      fullPage: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const WolModalHeader(
             title: 'Settings',
             leadingIcon: Icons.settings_outlined,
+            backButton: true,
           ),
           Flexible(
             child: SingleChildScrollView(
@@ -275,7 +299,8 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                         child: _ProfileSegment(
                           label: 'WAN',
                           selected: !_editingLanRouter,
-                          onTap: () => setState(() => _editingLanRouter = false),
+                          onTap: () =>
+                              setState(() => _editingLanRouter = false),
                         ),
                       ),
                     ],
@@ -307,44 +332,44 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                     ),
                   const SizedBox(height: 16),
                   GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(
-                        () => _routerInsecureTls = !_routerInsecureTls,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Allow self-signed HTTPS certificates',
-                                  style: AppTypography.sans(
-                                    fontSize: 13,
-                                    color: AppColors.ash300,
-                                  ),
-                                ),
-                                Text(
-                                  'Enable only for trusted local router HTTPS without a CA cert.',
-                                  style: AppTypography.sans(
-                                    fontSize: 11,
-                                    color: AppColors.ash500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          _PillSwitch(
-                            value: _routerInsecureTls,
-                            semanticsLabel:
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(
+                      () => _routerInsecureTls = !_routerInsecureTls,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
                                 'Allow self-signed HTTPS certificates',
-                            onChanged: (val) =>
-                                setState(() => _routerInsecureTls = val),
+                                style: AppTypography.sans(
+                                  fontSize: 13,
+                                  color: AppColors.ash300,
+                                ),
+                              ),
+                              Text(
+                                'Enable only for trusted local router HTTPS without a CA cert.',
+                                style: AppTypography.sans(
+                                  fontSize: 11,
+                                  color: AppColors.ash500,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 12),
+                        _PillSwitch(
+                          value: _routerInsecureTls,
+                          semanticsLabel:
+                              'Allow self-signed HTTPS certificates',
+                          onChanged: (val) =>
+                              setState(() => _routerInsecureTls = val),
+                        ),
+                      ],
+                    ),
                   ),
                   if (widget.showUpdateChecker) ...[
                     const SizedBox(height: 20),
@@ -408,7 +433,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               WolButton(
                 isLoading: _isSaving,
                 onPressed: _saveAndClose,
-                child: const Text('Save Settings'),
+                child: const Text('Save'),
               ),
             ],
           ),

@@ -6,6 +6,7 @@ enum WolButtonVariant { primary, secondary, destructive, ghost }
 
 enum WolButtonSize { normal, sm, lg, icon }
 
+/// Pill-shaped One UI button preserving the existing [WolButton] contract.
 class WolButton extends StatefulWidget {
   const WolButton({
     super.key,
@@ -37,122 +38,125 @@ class _WolButtonState extends State<WolButton> {
 
   @override
   Widget build(BuildContext context) {
-    final isDisabled = widget.disabled || widget.isLoading || widget.onPressed == null;
+    final colors = context.oneUi;
+    final isDisabled =
+        widget.disabled || widget.isLoading || widget.onPressed == null;
 
-    final (bg, hoverBg, fg, hoverFg, border) = switch (widget.variant) {
+    final (bg, hoverBg, fg, border) = switch (widget.variant) {
       WolButtonVariant.primary => (
-          AppColors.busbar500,
-          AppColors.busbar400,
-          AppColors.graphite950,
-          AppColors.graphite950,
+          colors.primary,
+          colors.isDark ? const Color(0xFF569FFF) : const Color(0xFF0070E0),
+          colors.onPrimary,
           null,
         ),
       WolButtonVariant.secondary => (
-          AppColors.graphite800,
-          AppColors.graphite700,
-          AppColors.frost,
-          AppColors.frost,
-          Border.all(color: AppColors.graphite700),
+          colors.surfaceVariant,
+          colors.isDark ? const Color(0xFF2E2E35) : const Color(0xFFDFE2E8),
+          colors.textPrimary,
+          null,
         ),
       WolButtonVariant.destructive => (
-          AppColors.alarm500,
-          AppColors.alarm400,
-          Colors.white,
+          colors.danger,
+          colors.isDark ? const Color(0xFFFF7274) : const Color(0xFFC42B2E),
           Colors.white,
           null,
         ),
       WolButtonVariant.ghost => (
           Colors.transparent,
-          AppColors.graphite800,
-          AppColors.ash300,
-          AppColors.frost,
+          colors.surfaceVariant.withValues(alpha: 0.75),
+          colors.textSecondary,
           null,
         ),
     };
 
-    final (height, width, padding, radius, fontSize) = switch (widget.size) {
+    final (height, width, padding, fontSize) = switch (widget.size) {
       WolButtonSize.normal => (
-          40.0,
+          44.0,
           null,
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          8.0,
+          const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           14.0,
         ),
       WolButtonSize.sm => (
-          32.0,
+          36.0,
           null,
-          const EdgeInsets.symmetric(horizontal: 12),
-          6.0,
-          12.0,
+          const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          13.0,
         ),
       WolButtonSize.lg => (
-          48.0,
+          52.0,
           null,
-          const EdgeInsets.symmetric(horizontal: 32),
-          8.0,
-          14.0,
+          const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+          15.0,
         ),
       WolButtonSize.icon => (
-          40.0,
-          40.0,
+          44.0,
+          44.0,
           EdgeInsets.zero,
-          8.0,
           14.0,
         ),
     };
 
     final effectiveBg = _hovered && !isDisabled ? hoverBg : bg;
-    final effectiveFg = _hovered && !isDisabled ? hoverFg : fg;
-    final fontWeight = widget.variant == WolButtonVariant.primary
+    final effectiveFg =
+        widget.variant == WolButtonVariant.ghost && _hovered && !isDisabled
+            ? colors.textPrimary
+            : fg;
+    final fontWeight = widget.variant == WolButtonVariant.primary ||
+            widget.variant == WolButtonVariant.destructive
         ? FontWeight.w600
         : FontWeight.w500;
+
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(OneUiRadius.pill),
+      side: border ?? BorderSide.none,
+    );
 
     Widget button = MouseRegion(
       cursor: isDisabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: isDisabled ? null : widget.onPressed,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 150),
-          opacity: isDisabled ? 0.5 : 1.0,
-          child: SizedBox(
-            height: height,
-            width: widget.expand ? double.infinity : width,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: padding,
-              decoration: BoxDecoration(
-                color: effectiveBg,
-                borderRadius: BorderRadius.circular(radius),
-                border: border,
-              ),
-              child: DefaultTextStyle.merge(
-                style: AppTypography.sans(
-                  fontSize: fontSize,
-                  fontWeight: fontWeight,
-                  color: effectiveFg,
-                ),
-                child: IconTheme.merge(
-                  data: IconThemeData(color: effectiveFg, size: 16),
-                  child: Row(
-                    mainAxisSize:
-                        widget.expand ? MainAxisSize.max : MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (widget.isLoading) ...[
-                        SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: effectiveFg,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 150),
+        opacity: isDisabled ? 0.5 : 1.0,
+        child: SizedBox(
+          height: height,
+          width: widget.expand ? double.infinity : width,
+          child: Material(
+            color: effectiveBg,
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              customBorder: shape,
+              onTap: isDisabled ? null : widget.onPressed,
+              child: Padding(
+                padding: padding,
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(
+                    fontSize: fontSize,
+                    fontWeight: fontWeight,
+                    color: effectiveFg,
+                  ),
+                  child: IconTheme.merge(
+                    data: IconThemeData(color: effectiveFg, size: 18),
+                    child: Row(
+                      mainAxisSize:
+                          widget.expand ? MainAxisSize.max : MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (widget.isLoading) ...[
+                          SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: effectiveFg,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
+                          const SizedBox(width: 8),
+                        ],
+                        Flexible(child: widget.child),
                       ],
-                      Flexible(child: widget.child),
-                    ],
+                    ),
                   ),
                 ),
               ),

@@ -6,6 +6,7 @@ import '../models/device.dart';
 import '../theme/app_theme.dart';
 import '../utils/mac_utils.dart';
 import '../utils/network_validators.dart';
+import 'one_ui_components.dart';
 import 'wol_button.dart';
 import 'wol_input.dart';
 import 'wol_modal.dart';
@@ -30,7 +31,7 @@ class DeviceFormData {
   final bool internalNetwork;
 }
 
-Future<void> showDeviceFormModal({
+Future<void> openDeviceFormPage({
   required BuildContext context,
   Device? initialDevice,
   String? prefillMacAddress,
@@ -40,16 +41,17 @@ Future<void> showDeviceFormModal({
   required Future<void> Function(DeviceFormData data) onSubmit,
   required ValueChanged<String> onError,
 }) async {
-  await showWolModal<void>(
-    context: context,
-    builder: (_) => _DeviceFormDialog(
-      initialDevice: initialDevice,
-      prefillMacAddress: prefillMacAddress,
-      prefillHost: prefillHost,
-      prefillDiscoveredIp: prefillDiscoveredIp,
-      settings: settings,
-      onSubmit: onSubmit,
-      onError: onError,
+  await Navigator.of(context).push<void>(
+    OneUiPageRoute<void>(
+      builder: (_) => _DeviceFormDialog(
+        initialDevice: initialDevice,
+        prefillMacAddress: prefillMacAddress,
+        prefillHost: prefillHost,
+        prefillDiscoveredIp: prefillDiscoveredIp,
+        settings: settings,
+        onSubmit: onSubmit,
+        onError: onError,
+      ),
     ),
   );
 }
@@ -253,13 +255,15 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
     ];
 
     return WolModalShell(
-      maxWidth: 480,
+      maxWidth: 720,
+      fullPage: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           WolModalHeader(
             eyebrow: _isEditing ? 'EDIT DEVICE' : 'ADD DEVICE',
             title: _isEditing ? 'Edit Device' : 'New Device',
+            backButton: true,
           ),
           Flexible(
             child: SingleChildScrollView(
@@ -399,14 +403,36 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
                   const SizedBox(height: 4),
                   Text(
                     'Choose how you connect to this device. LAN and WAN use their matching router profiles.',
-                    style: AppTypography.sans(fontSize: 12, color: AppColors.ash400, height: 1.4),
+                    style: AppTypography.sans(
+                      fontSize: 12,
+                      color: AppColors.ash400,
+                      height: 1.4,
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(child: _ScopeChoice(label: 'LAN · Local network', selected: _internalNetwork, onTap: _isLoading ? null : () => setState(() => _internalNetwork = true))),
-                    const SizedBox(width: 8),
-                    Expanded(child: _ScopeChoice(label: 'WAN · Internet', selected: !_internalNetwork, onTap: _isLoading ? null : () => setState(() => _internalNetwork = false))),
-                  ]),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ScopeChoice(
+                          label: 'LAN · Local network',
+                          selected: _internalNetwork,
+                          onTap: _isLoading
+                              ? null
+                              : () => setState(() => _internalNetwork = true),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ScopeChoice(
+                          label: 'WAN · Internet',
+                          selected: !_internalNetwork,
+                          onTap: _isLoading
+                              ? null
+                              : () => setState(() => _internalNetwork = false),
+                        ),
+                      ),
+                    ],
+                  ),
 
                   const SizedBox(height: 16),
 
@@ -525,7 +551,7 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
               WolButton(
                 isLoading: _isLoading,
                 onPressed: _handleSubmit,
-                child: Text(_isEditing ? 'Save Changes' : 'Add Device'),
+                child: Text(_isEditing ? 'Save' : 'Add'),
               ),
             ],
           ),
@@ -550,11 +576,22 @@ class _ScopeChoice extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 10),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: selected ? AppColors.busbar500.withValues(alpha: 0.14) : AppColors.graphite900,
+        color: selected
+            ? AppColors.busbar500.withValues(alpha: 0.14)
+            : AppColors.graphite900,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: selected ? AppColors.busbar500 : AppColors.graphite800),
+        border: Border.all(
+          color: selected ? AppColors.busbar500 : AppColors.graphite800,
+        ),
       ),
-      child: Text(label, style: AppTypography.sans(fontSize: 12, fontWeight: FontWeight.w700, color: selected ? AppColors.busbar400 : AppColors.ash400)),
+      child: Text(
+        label,
+        style: AppTypography.sans(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: selected ? AppColors.busbar400 : AppColors.ash400,
+        ),
+      ),
     ),
   );
 }
