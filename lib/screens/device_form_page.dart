@@ -270,318 +270,298 @@ class _DeviceFormPageState extends State<DeviceFormPage> {
           return Column(
             children: [
               Expanded(
-                child: SafeArea(
-                  bottom: false,
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      horizontalPadding,
-                      0,
-                      horizontalPadding,
-                      28,
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: OneUiSpacing.formMaxWidth,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            OneUiPageHeader(
-                              horizontalPadding: 4,
-                              compact: isCompact,
-                              showBackButton: true,
-                              onBack: _isLoading
-                                  ? null
-                                  : () => Navigator.of(context).pop(),
-                              eyebrow: _isEditing
-                                  ? 'EDIT DEVICE'
-                                  : 'ADD DEVICE',
-                              title: _isEditing ? 'Edit Device' : 'New Device',
-                              subtitle: _isEditing
-                                  ? 'Update connection details and Wake-on-LAN options.'
-                                  : 'Save a computer to wake it over LAN or WAN.',
-                            ),
-                            if (discoveredIp != null) ...[
-                              OneUiInfoBanner(
-                                message:
-                                    'Discovered device address: $discoveredIp. Choose the wake destination in the Host field; network mode selects the router profile.',
-                              ),
-                              const SizedBox(height: 18),
-                            ],
-                            const OneUiSectionHeader(title: 'Device identity'),
-                            OneUiCard(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  WolInput(
-                                    controller: _nameController,
-                                    label: 'Device Name',
-                                    placeholder: 'e.g. Office PC or Home NAS',
-                                    error: _nameError,
-                                    textInputAction: TextInputAction.next,
-                                    onChanged: (_) {
-                                      if (_nameError != null) {
-                                        setState(() => _nameError = null);
-                                      }
-                                    },
-                                  ),
-                                  const SizedBox(height: 16),
-                                  WolInput(
-                                    controller: _macController,
-                                    label: 'MAC Address',
-                                    placeholder: '00:11:22:33:44:55',
-                                    helperText: 'Paste or type hex characters — colons are added automatically.',
-                                    monospace: true,
-                                    maxLength: 17,
-                                    error: _macError,
-                                    inputFormatters: [
-                                      MacAddressInputFormatter(),
-                                    ],
-                                    textInputAction: TextInputAction.next,
-                                    onChanged: (_) {
-                                      if (_macError != null) {
-                                        setState(() => _macError = null);
-                                      }
-                                    },
-                                    suffix: IconButton(
-                                      tooltip: 'Paste MAC address',
-                                      onPressed: _pasteMacFromClipboard,
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(
-                                        minWidth: 44,
-                                        minHeight: 44,
-                                      ),
-                                      icon: Icon(
-                                        Icons.content_paste_rounded,
-                                        size: 18,
-                                        color: colors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            const OneUiSectionHeader(
-                              title: 'Destination & network',
-                            ),
-                            OneUiCard(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _ResponsiveFieldPair(
-                                    firstFlex: 3,
-                                    secondFlex: 1,
-                                    first: WolInput(
-                                      controller: _hostController,
-                                      label: 'Device IP or Hostname',
-                                      placeholder:
-                                          '192.168.1.50 or host.ddns.net',
-                                      monospace: true,
-                                      error: _hostError,
-                                      textInputAction: TextInputAction.next,
-                                      onChanged: (_) {
-                                        if (_hostError != null) {
-                                          setState(() => _hostError = null);
-                                        }
-                                      },
-                                    ),
-                                    second: WolInput(
-                                      controller: _portController,
-                                      label: 'UDP Port',
-                                      placeholder: widget.settings.defaultPort
-                                          .toString(),
-                                      monospace: true,
-                                      keyboardType: TextInputType.number,
-                                      inputFormatters: [
-                                        FilteringTextInputFormatter.digitsOnly,
-                                      ],
-                                      error: _portError,
-                                      onChanged: (_) {
-                                        if (_portError != null) {
-                                          setState(() => _portError = null);
-                                        }
-                                      },
-                                    ),
-                                  ),
-                                  if (discoveredIp != null) ...[
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      'Discovered address: $discoveredIp',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: colors.textTertiary,
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 18),
-                                  Divider(
-                                    height: 1,
-                                    thickness: 1,
-                                    color: colors.divider,
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    'Network scope',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: colors.textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Choose how you connect to this device. LAN and WAN use their matching router profiles.',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: colors.textSecondary,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  OneUiSegmentedControl<bool>(
-                                    enabled: !_isLoading,
-                                    value: _internalNetwork,
-                                    onChanged: (val) =>
-                                        setState(() => _internalNetwork = val),
-                                    options: const [
-                                      OneUiSegmentOption(
-                                        value: true,
-                                        label: 'LAN · Local network',
-                                      ),
-                                      OneUiSegmentOption(
-                                        value: false,
-                                        label: 'WAN · Internet',
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            OneUiCard(
+                child: OneUiCollapsibleBody(
+                  maxWidth: OneUiSpacing.formMaxWidth,
+                  horizontalPadding: horizontalPadding,
+                  compact: isCompact,
+                  showBackButton: true,
+                  onBack: _isLoading ? null : () => Navigator.of(context).pop(),
+                  eyebrow: _isEditing ? 'EDIT DEVICE' : 'ADD DEVICE',
+                  title: _isEditing ? 'Edit Device' : 'New Device',
+                  subtitle: _isEditing
+                      ? 'Update connection details and Wake-on-LAN options.'
+                      : 'Save a computer to wake it over LAN or WAN.',
+                  children: [
+                    if (discoveredIp != null) ...[
+                      OneUiInfoBanner(
+                        message:
+                            'Discovered device address: $discoveredIp. Choose the wake destination in the Host field; network mode selects the router profile.',
+                      ),
+                      const SizedBox(height: 18),
+                    ],
+                    const OneUiSectionHeader(title: 'Device identity'),
+                    OneUiCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          WolInput(
+                            controller: _nameController,
+                            label: 'Device Name',
+                            placeholder: 'e.g. Office PC or Home NAS',
+                            error: _nameError,
+                            textInputAction: TextInputAction.next,
+                            onChanged: (_) {
+                              if (_nameError != null) {
+                                setState(() => _nameError = null);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          WolInput(
+                            controller: _macController,
+                            label: 'MAC Address',
+                            placeholder: '00:11:22:33:44:55',
+                            helperText: 'Paste or type hex characters — colons are added automatically.',
+                            monospace: true,
+                            maxLength: 17,
+                            error: _macError,
+                            inputFormatters: [MacAddressInputFormatter()],
+                            textInputAction: TextInputAction.next,
+                            onChanged: (_) {
+                              if (_macError != null) {
+                                setState(() => _macError = null);
+                              }
+                            },
+                            suffix: IconButton(
+                              tooltip: 'Paste MAC address',
+                              onPressed: _pasteMacFromClipboard,
                               padding: EdgeInsets.zero,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  InkWell(
-                                    onTap: () => setState(
-                                      () => _showAdvanced = !_showAdvanced,
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 20,
-                                        vertical: 16,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.tune_rounded,
-                                            size: 20,
-                                            color: colors.primary,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Advanced options',
-                                                  style: TextStyle(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: colors.textPrimary,
-                                                  ),
-                                                ),
-                                                if (!_showAdvanced &&
-                                                    advancedSummaryParts
-                                                        .isNotEmpty) ...[
-                                                  const SizedBox(height: 2),
-                                                  Text(
-                                                    advancedSummaryParts.join(
-                                                      ' · ',
-                                                    ),
-                                                    style: AppTypography.mono(
-                                                      fontSize: 12,
-                                                      color: colors.primary,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ],
-                                            ),
-                                          ),
-                                          Icon(
-                                            _showAdvanced
-                                                ? Icons
-                                                      .keyboard_arrow_up_rounded
-                                                : Icons
-                                                      .keyboard_arrow_down_rounded,
-                                            size: 22,
-                                            color: colors.textSecondary,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  if (_showAdvanced) ...[
-                                    Divider(
-                                      height: 1,
-                                      thickness: 1,
-                                      color: colors.divider,
-                                    ),
-                                    Padding(
-                                      padding: const EdgeInsets.all(20),
-                                      child: _ResponsiveFieldPair(
-                                        firstFlex: 1,
-                                        secondFlex: 1,
-                                        first: WolInput(
-                                          controller: _countController,
-                                          label: 'Packet Count',
-                                          placeholder: '1',
-                                          helperText:
-                                              'Send 2–5 if Wi-Fi drops packets',
-                                          monospace: true,
-                                          keyboardType: TextInputType.number,
-                                          inputFormatters: [
-                                            FilteringTextInputFormatter
-                                                .digitsOnly,
-                                          ],
-                                          error: _countError,
-                                          onChanged: (_) {
-                                            setState(() => _countError = null);
-                                          },
-                                        ),
-                                        second: WolInput(
-                                          controller: _internalPortController,
-                                          label: 'Forwarded LAN Port',
-                                          placeholder: 'Optional (e.g. 9)',
-                                          helperText: 'Reference note only',
-                                          monospace: true,
-                                          keyboardType: TextInputType.number,
-                                          inputFormatters: [
-                                            FilteringTextInputFormatter
-                                                .digitsOnly,
-                                          ],
-                                          error: _internalPortError,
-                                          onChanged: (_) {
-                                            setState(
-                                              () => _internalPortError = null,
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
+                              ),
+                              icon: Icon(
+                                Icons.content_paste_rounded,
+                                size: 18,
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const OneUiSectionHeader(title: 'Destination & network'),
+                    OneUiCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _ResponsiveFieldPair(
+                            firstFlex: 3,
+                            secondFlex: 1,
+                            first: WolInput(
+                              controller: _hostController,
+                              label: 'Device IP or Hostname',
+                              placeholder: '192.168.1.50 or host.ddns.net',
+                              monospace: true,
+                              error: _hostError,
+                              textInputAction: TextInputAction.next,
+                              onChanged: (_) {
+                                if (_hostError != null) {
+                                  setState(() => _hostError = null);
+                                }
+                              },
+                            ),
+                            second: WolInput(
+                              controller: _portController,
+                              label: 'UDP Port',
+                              placeholder: widget.settings.defaultPort
+                                  .toString(),
+                              monospace: true,
+                              keyboardType: TextInputType.number,
+                              textInputAction: _showAdvanced
+                                  ? TextInputAction.next
+                                  : TextInputAction.done,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              error: _portError,
+                              onChanged: (_) {
+                                if (_portError != null) {
+                                  setState(() => _portError = null);
+                                }
+                              },
+                            ),
+                          ),
+                          if (discoveredIp != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              'Discovered address: $discoveredIp',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.textTertiary,
                               ),
                             ),
                           ],
-                        ),
+                          const SizedBox(height: 18),
+                          Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: colors.divider,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Network scope',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Choose how you connect to this device. LAN and WAN use their matching router profiles.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: colors.textSecondary,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          OneUiSegmentedControl<bool>(
+                            enabled: !_isLoading,
+                            value: _internalNetwork,
+                            onChanged: (val) =>
+                                setState(() => _internalNetwork = val),
+                            options: const [
+                              OneUiSegmentOption(
+                                value: true,
+                                label: 'LAN · Local network',
+                              ),
+                              OneUiSegmentOption(
+                                value: false,
+                                label: 'WAN · Internet',
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 20),
+                    OneUiCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          InkWell(
+                            onTap: () =>
+                                setState(() => _showAdvanced = !_showAdvanced),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 16,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.tune_rounded,
+                                    size: 20,
+                                    color: colors.primary,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Advanced options',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                            color: colors.textPrimary,
+                                          ),
+                                        ),
+                                        if (!_showAdvanced &&
+                                            advancedSummaryParts
+                                                .isNotEmpty) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            advancedSummaryParts.join(' · '),
+                                            style: AppTypography.mono(
+                                              fontSize: 12,
+                                              color: colors.primary,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    _showAdvanced
+                                        ? Icons.keyboard_arrow_up_rounded
+                                        : Icons.keyboard_arrow_down_rounded,
+                                    size: 22,
+                                    color: colors.textSecondary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          AnimatedCrossFade(
+                            duration: const Duration(milliseconds: 180),
+                            sizeCurve: Curves.easeOutCubic,
+                            crossFadeState: _showAdvanced
+                                ? CrossFadeState.showSecond
+                                : CrossFadeState.showFirst,
+                            firstChild: const SizedBox.shrink(),
+                            secondChild: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Divider(
+                                  height: 1,
+                                  thickness: 1,
+                                  color: colors.divider,
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: _ResponsiveFieldPair(
+                                    firstFlex: 1,
+                                    secondFlex: 1,
+                                    first: WolInput(
+                                      controller: _countController,
+                                      label: 'Packet Count',
+                                      placeholder: '1',
+                                      helperText:
+                                          'Send 2–5 if Wi-Fi drops packets',
+                                      monospace: true,
+                                      keyboardType: TextInputType.number,
+                                      textInputAction: TextInputAction.next,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.digitsOnly,
+                                      ],
+                                      error: _countError,
+                                      onChanged: (_) {
+                                        setState(() => _countError = null);
+                                      },
+                                    ),
+                                    second: WolInput(
+                                      controller: _internalPortController,
+                                      label: 'Forwarded LAN Port',
+                                      placeholder: 'Optional (e.g. 9)',
+                                      helperText: 'Reference note only',
+                                      monospace: true,
+                                      keyboardType: TextInputType.number,
+                                      textInputAction: TextInputAction.done,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.digitsOnly,
+                                      ],
+                                      error: _internalPortError,
+                                      onChanged: (_) {
+                                        setState(
+                                          () => _internalPortError = null,
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               OneUiBottomActionBar(
@@ -596,7 +576,7 @@ class _DeviceFormPageState extends State<DeviceFormPage> {
                   WolButton(
                     isLoading: _isLoading,
                     onPressed: _handleSubmit,
-                    child: Text(_isEditing ? 'Save' : 'Add'),
+                    child: Text(_isEditing ? 'Save Changes' : 'Add Device'),
                   ),
                 ],
               ),

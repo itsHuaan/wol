@@ -732,35 +732,96 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < OneUiBreakpoints.compact) {
+        if (constraints.maxWidth < 340) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
+              titleBlock,
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    'Devices',
-                    style: AppTypography.pageTitle(context, compact: isCompact),
+                  WolButton(
+                    variant: WolButtonVariant.secondary,
+                    size: WolButtonSize.icon,
+                    tooltip: 'Scan local network for devices',
+                    onPressed: _openDiscoverPage,
+                    child: const Icon(Icons.radar_rounded, size: 20),
                   ),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      '$countText saved',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: colors.textSecondary,
-                      ),
+                  WolButton(
+                    variant: WolButtonVariant.primary,
+                    size: WolButtonSize.normal,
+                    tooltip: 'Add a new computer',
+                    onPressed: () => _openAddPage(),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add_rounded, size: 18),
+                        SizedBox(width: 5),
+                        Text('Add'),
+                      ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              actions,
+            ],
+          );
+        }
+        if (constraints.maxWidth < OneUiBreakpoints.compact) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Devices',
+                      style: AppTypography.pageTitle(
+                        context,
+                        compact: isCompact,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$countText saved',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              WolButton(
+                variant: WolButtonVariant.secondary,
+                size: WolButtonSize.icon,
+                tooltip: 'Scan local network for devices',
+                onPressed: _openDiscoverPage,
+                child: const Icon(Icons.radar_rounded, size: 20),
+              ),
+              const SizedBox(width: 8),
+              WolButton(
+                variant: WolButtonVariant.primary,
+                size: WolButtonSize.normal,
+                tooltip: 'Add a new computer',
+                onPressed: () => _openAddPage(),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_rounded, size: 18),
+                    SizedBox(width: 5),
+                    Text('Add'),
+                  ],
+                ),
+              ),
             ],
           );
         }

@@ -131,7 +131,7 @@ void main() {
       expect(find.text('No saved devices yet'), findsOneWidget);
 
       // Navigate to dedicated Add Device page
-      await tester.tap(find.text('Add Device'));
+      await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
       expect(find.text('New Device'), findsOneWidget);
       expect(find.byTooltip('Back'), findsOneWidget);
@@ -246,15 +246,25 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Switch selected device on mobile wake view
+      // Switch selected device via One UI bottom sheet picker on mobile wake view
       expect(find.text('Workstation'), findsOneWidget);
       expect(find.text('Media Server'), findsNothing);
       await tester.tap(find.text('Workstation'));
       await tester.pumpAndSettle();
+      expect(find.text('Target device'), findsOneWidget);
       await tester.tap(find.text('Media Server'));
       await tester.pumpAndSettle();
       expect(find.text('255.255.255.255 · UDP 9'), findsOneWidget);
       expect(find.text('00:11:22:33:44:55'), findsOneWidget);
+
+      // Mobile overflow menu contains Edit device, Copy MAC, and Delete safely tucked away
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit device'), findsOneWidget);
+      expect(find.text('Copy MAC'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
 
       // Open Settings page from bottom navigation bar, edit, and cancel -> preserves Media Server selection & discards edits
       await tester.tap(find.byTooltip('Settings'));
@@ -277,7 +287,7 @@ void main() {
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, '10'), '99');
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save Settings'));
       await tester.pumpAndSettle();
       expect(find.text('1–60s'), findsOneWidget);
 
@@ -287,7 +297,7 @@ void main() {
       );
       await tester.tap(find.text('Allow self-signed HTTPS certificates'));
       await tester.pump();
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save Settings'));
       await tester.pumpAndSettle();
 
       final savedSettings = await settingsRepo.loadSettings();

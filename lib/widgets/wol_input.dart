@@ -79,21 +79,26 @@ class _WolInputState extends State<WolInput> {
         ? colors.danger
         : _hasFocus
         ? colors.primary
-        : Colors.transparent;
+        : (colors.isDark
+              ? colors.border.withValues(alpha: 0.65)
+              : Colors.transparent);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         if (widget.label != null) ...[
-          Padding(
-            padding: const EdgeInsets.only(left: 4),
-            child: Text(
-              widget.label!,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: hasError ? colors.danger : colors.textSecondary,
+          GestureDetector(
+            onTap: widget.enabled ? () => _focusNode.requestFocus() : null,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Text(
+                widget.label!,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: hasError ? colors.danger : colors.textSecondary,
+                ),
               ),
             ),
           ),
@@ -107,10 +112,7 @@ class _WolInputState extends State<WolInput> {
               alpha: colors.isDark ? 0.85 : 0.8,
             ),
             borderRadius: BorderRadius.circular(OneUiRadius.input),
-            border: Border.all(
-              color: borderColor,
-              width: hasError || _hasFocus ? 1.5 : 1,
-            ),
+            border: Border.all(color: borderColor, width: 1.5),
           ),
           child: Row(
             children: [

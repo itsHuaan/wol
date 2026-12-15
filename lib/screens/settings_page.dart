@@ -198,6 +198,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _routerProfileFields({
+    required Key key,
     required BuildContext context,
     required TextEditingController hostController,
     required TextEditingController userController,
@@ -207,6 +208,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }) {
     final colors = context.oneUi;
     return Column(
+      key: key,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _ResponsiveSettingsPair(
@@ -217,6 +219,7 @@ class _SettingsPageState extends State<SettingsPage> {
             label: 'Router Base URL',
             placeholder: 'http://192.168.1.1',
             monospace: true,
+            textInputAction: TextInputAction.next,
             error: hostError,
             onChanged: (_) => onHostChanged(),
           ),
@@ -226,6 +229,7 @@ class _SettingsPageState extends State<SettingsPage> {
             placeholder: '10',
             monospace: true,
             keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.next,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             error: _timeoutError,
             onChanged: (_) {
@@ -252,12 +256,14 @@ class _SettingsPageState extends State<SettingsPage> {
             label: 'Username',
             placeholder: 'admin',
             monospace: true,
+            textInputAction: TextInputAction.next,
           ),
           second: WolInput(
             controller: passwordController,
             label: 'Password',
             placeholder: '••••••••',
             obscureText: true,
+            textInputAction: TextInputAction.done,
           ),
         ),
       ],
@@ -270,232 +276,206 @@ class _SettingsPageState extends State<SettingsPage> {
 
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: OneUiNavShell(
-        currentDestination: OneUiNavDestination.settings,
-        onDestinationSelected: _handleDestination,
-        showMobileBottomNav: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final height = constraints.maxHeight;
-            final isWide = width >= OneUiBreakpoints.tablet;
-            final isCompact = height < OneUiBreakpoints.shortWindow;
-            final horizontalPadding = isWide ? 32.0 : 16.0;
+      body: LayoutBuilder(
+        builder: (context, outerConstraints) {
+          final hasRailOrSidebar =
+              outerConstraints.maxWidth >= OneUiBreakpoints.tablet;
 
-            return Column(
-              children: [
-                Expanded(
-                  child: SafeArea(
-                    bottom: false,
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
-                        horizontalPadding,
-                        0,
-                        horizontalPadding,
-                        28,
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: OneUiSpacing.formMaxWidth,
+          return OneUiNavShell(
+            currentDestination: OneUiNavDestination.settings,
+            onDestinationSelected: _handleDestination,
+            showMobileBottomNav: false,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final height = constraints.maxHeight;
+                final isCompact = height < OneUiBreakpoints.shortWindow;
+                final horizontalPadding = hasRailOrSidebar ? 32.0 : 16.0;
+
+                return Column(
+                  children: [
+                    Expanded(
+                      child: OneUiCollapsibleBody(
+                        maxWidth: OneUiSpacing.formMaxWidth,
+                        horizontalPadding: horizontalPadding,
+                        compact: isCompact,
+                        showBackButton: !hasRailOrSidebar,
+                        onBack: _isSaving
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        title: 'Settings',
+                        subtitle: 'Configure OpenWrt router profiles and app updates.',
+                        children: [
+                          const OneUiSectionHeader(
+                            title: 'Router integration',
+                            subtitle: 'Each device uses the router profile matching its LAN or WAN scope.',
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              OneUiPageHeader(
-                                horizontalPadding: 4,
-                                compact: isCompact,
-                                showBackButton: true,
-                                onBack: _isSaving
-                                    ? null
-                                    : () => Navigator.of(context).pop(),
-                                title: 'Settings',
-                                subtitle: 'Configure OpenWrt router profiles and app updates.',
-                              ),
-                              const OneUiSectionHeader(
-                                title: 'Router integration',
-                                subtitle: 'Each device uses the router profile matching its LAN or WAN scope.',
-                              ),
-                              OneUiCard(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    OneUiSegmentedControl<bool>(
-                                      value: _editingLanRouter,
-                                      onChanged: (val) => setState(
-                                        () => _editingLanRouter = val,
-                                      ),
-                                      options: const [
-                                        OneUiSegmentOption(
-                                          value: true,
-                                          label: 'LAN',
-                                        ),
-                                        OneUiSegmentOption(
-                                          value: false,
-                                          label: 'WAN',
-                                        ),
-                                      ],
+                          OneUiCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                OneUiSegmentedControl<bool>(
+                                  value: _editingLanRouter,
+                                  onChanged: (val) =>
+                                      setState(() => _editingLanRouter = val),
+                                  options: const [
+                                    OneUiSegmentOption(
+                                      value: true,
+                                      label: 'LAN',
                                     ),
-                                    const SizedBox(height: 16),
-                                    if (_editingLanRouter)
-                                      _routerProfileFields(
-                                        context: context,
-                                        hostController:
-                                            _lanRouterHostController,
-                                        userController:
-                                            _lanRouterUserController,
-                                        passwordController:
-                                            _lanRouterPassController,
-                                        hostError: _lanRouterHostError,
-                                        onHostChanged: () {
-                                          if (_lanRouterHostError != null) {
-                                            setState(
-                                              () => _lanRouterHostError = null,
-                                            );
-                                          }
-                                        },
-                                      )
-                                    else
-                                      _routerProfileFields(
-                                        context: context,
-                                        hostController:
-                                            _wanRouterHostController,
-                                        userController:
-                                            _wanRouterUserController,
-                                        passwordController:
-                                            _wanRouterPassController,
-                                        hostError: _wanRouterHostError,
-                                        onHostChanged: () {
-                                          if (_wanRouterHostError != null) {
-                                            setState(
-                                              () => _wanRouterHostError = null,
-                                            );
-                                          }
-                                        },
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              const OneUiSectionHeader(title: 'Security'),
-                              OneUiGroupedCard(
-                                children: [
-                                  OneUiListRow(
-                                    leadingIcon: Icons.verified_user_outlined,
-                                    title:
-                                        'Allow self-signed HTTPS certificates',
-                                    subtitle: 'Enable only for trusted local router HTTPS without a CA cert.',
-                                    onTap: () => setState(
-                                      () => _routerInsecureTls =
-                                          !_routerInsecureTls,
-                                    ),
-                                    trailing: OneUiSwitch(
-                                      value: _routerInsecureTls,
-                                      semanticsLabel: 'Allow self-signed HTTPS certificates',
-                                      onChanged: (val) => setState(
-                                        () => _routerInsecureTls = val,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (widget.showUpdateChecker) ...[
-                                const SizedBox(height: 20),
-                                const OneUiSectionHeader(title: 'Updates'),
-                                OneUiGroupedCard(
-                                  children: [
-                                    OneUiListRow(
-                                      leadingIcon:
-                                          Icons.system_update_alt_rounded,
-                                      title: 'Check for Updates',
-                                      subtitle: 'Look for newer Android releases on GitHub.',
-                                      onTap: _isCheckingForUpdates
-                                          ? null
-                                          : _checkForUpdates,
-                                      trailing: WolButton(
-                                        variant: WolButtonVariant.secondary,
-                                        size: WolButtonSize.sm,
-                                        onPressed: _isCheckingForUpdates
-                                            ? null
-                                            : _checkForUpdates,
-                                        isLoading: _isCheckingForUpdates,
-                                        child: const Text('Check'),
-                                      ),
+                                    OneUiSegmentOption(
+                                      value: false,
+                                      label: 'WAN',
                                     ),
                                   ],
                                 ),
-                              ],
-                              const SizedBox(height: 20),
-                              const OneUiSectionHeader(title: 'About'),
-                              OneUiGroupedCard(
-                                children: [
-                                  OneUiListRow(
-                                    leadingIcon: Icons.info_outline_rounded,
-                                    title: 'Application version',
-                                    trailing: FutureBuilder<String?>(
-                                      future: _appVersion,
-                                      builder: (context, snapshot) => Text(
-                                        snapshot.data == null
-                                            ? 'Version unavailable'
-                                            : 'v${snapshot.data}',
-                                        style: AppTypography.mono(
-                                          fontSize: 12.5,
-                                          color: colors.textSecondary,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (_saveError != null) ...[
                                 const SizedBox(height: 16),
-                                OneUiInfoBanner(
-                                  message: _saveError!,
-                                  icon: Icons.error_outline_rounded,
-                                  isError: true,
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 160),
+                                  child: _editingLanRouter
+                                      ? _routerProfileFields(
+                                          key: const ValueKey('lan'),
+                                          context: context,
+                                          hostController:
+                                              _lanRouterHostController,
+                                          userController:
+                                              _lanRouterUserController,
+                                          passwordController:
+                                              _lanRouterPassController,
+                                          hostError: _lanRouterHostError,
+                                          onHostChanged: () {
+                                            if (_lanRouterHostError != null) {
+                                              setState(
+                                                () =>
+                                                    _lanRouterHostError = null,
+                                              );
+                                            }
+                                          },
+                                        )
+                                      : _routerProfileFields(
+                                          key: const ValueKey('wan'),
+                                          context: context,
+                                          hostController:
+                                              _wanRouterHostController,
+                                          userController:
+                                              _wanRouterUserController,
+                                          passwordController:
+                                              _wanRouterPassController,
+                                          hostError: _wanRouterHostError,
+                                          onHostChanged: () {
+                                            if (_wanRouterHostError != null) {
+                                              setState(
+                                                () =>
+                                                    _wanRouterHostError = null,
+                                              );
+                                            }
+                                          },
+                                        ),
                                 ),
                               ],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          const OneUiSectionHeader(title: 'Security'),
+                          OneUiGroupedCard(
+                            children: [
+                              OneUiListRow(
+                                leadingIcon: Icons.verified_user_outlined,
+                                title: 'Allow self-signed HTTPS certificates',
+                                subtitle: 'Enable only for trusted local router HTTPS without a CA cert.',
+                                onTap: () => setState(
+                                  () =>
+                                      _routerInsecureTls = !_routerInsecureTls,
+                                ),
+                                trailing: OneUiSwitch(
+                                  value: _routerInsecureTls,
+                                  semanticsLabel:
+                                      'Allow self-signed HTTPS certificates',
+                                  onChanged: (val) =>
+                                      setState(() => _routerInsecureTls = val),
+                                ),
+                              ),
                             ],
                           ),
+                          if (widget.showUpdateChecker) ...[
+                            const SizedBox(height: 20),
+                            const OneUiSectionHeader(title: 'Updates'),
+                            OneUiGroupedCard(
+                              children: [
+                                OneUiListRow(
+                                  leadingIcon: Icons.system_update_alt_rounded,
+                                  title: 'Check for Updates',
+                                  subtitle: 'Look for newer Android releases on GitHub.',
+                                  onTap: _isCheckingForUpdates
+                                      ? null
+                                      : _checkForUpdates,
+                                  trailing: WolButton(
+                                    variant: WolButtonVariant.secondary,
+                                    size: WolButtonSize.sm,
+                                    onPressed: _isCheckingForUpdates
+                                        ? null
+                                        : _checkForUpdates,
+                                    isLoading: _isCheckingForUpdates,
+                                    child: const Text('Check'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 20),
+                          const OneUiSectionHeader(title: 'About'),
+                          OneUiGroupedCard(
+                            children: [
+                              OneUiListRow(
+                                leadingIcon: Icons.info_outline_rounded,
+                                title: 'Application version',
+                                trailing: FutureBuilder<String?>(
+                                  future: _appVersion,
+                                  builder: (context, snapshot) => Text(
+                                    snapshot.data == null
+                                        ? 'Version unavailable'
+                                        : 'v${snapshot.data}',
+                                    style: AppTypography.mono(
+                                      fontSize: 12.5,
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_saveError != null) ...[
+                            const SizedBox(height: 16),
+                            OneUiInfoBanner(
+                              message: _saveError!,
+                              icon: Icons.error_outline_rounded,
+                              isError: true,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    OneUiBottomActionBar(
+                      children: [
+                        WolButton(
+                          variant: WolButtonVariant.secondary,
+                          onPressed: _isSaving
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          child: const Text('Cancel'),
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-                OneUiBottomActionBar(
-                  leading: FutureBuilder<String?>(
-                    future: _appVersion,
-                    builder: (context, snapshot) => Text(
-                      snapshot.data == null
-                          ? 'Version unavailable'
-                          : 'v${snapshot.data}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.mono(
-                        fontSize: 12,
-                        color: colors.textTertiary,
-                      ),
-                    ),
-                  ),
-                  children: [
-                    WolButton(
-                      variant: WolButtonVariant.secondary,
-                      onPressed: _isSaving
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      child: const Text('Cancel'),
-                    ),
-                    WolButton(
-                      isLoading: _isSaving,
-                      onPressed: _saveAndClose,
-                      child: const Text('Save'),
+                        WolButton(
+                          isLoading: _isSaving,
+                          onPressed: _saveAndClose,
+                          child: const Text('Save Settings'),
+                        ),
+                      ],
                     ),
                   ],
-                ),
-              ],
-            );
-          },
-        ),
+                );
+              },
+            ),
+          );
+        },
       ),
     );
   }

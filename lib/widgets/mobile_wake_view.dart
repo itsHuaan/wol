@@ -107,74 +107,114 @@ class _MobileWakeViewState extends State<MobileWakeView>
     widget.onCopyMac?.call();
   }
 
-  Widget _deviceDropdownEntry(
-    BuildContext context,
-    Device item, {
-    required bool selected,
-  }) {
-    final colors = context.oneUi;
-    final host = item.host.trim().isEmpty
-        ? '255.255.255.255'
-        : item.host.trim();
+  Future<void> _openDevicePicker(Device current) async {
+    final selectedId = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final colors = sheetContext.oneUi;
+        final maxSheetHeight = MediaQuery.sizeOf(sheetContext).height * 0.68;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: selected ? colors.primarySoft : colors.surfaceVariant,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(
-              Icons.computer_rounded,
-              size: 18,
-              color: selected ? colors.primary : colors.textSecondary,
+        return SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxSheetHeight),
+            child: Container(
+              decoration: BoxDecoration(
+                color: colors.surfaceElevated,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(OneUiRadius.dialog),
+                ),
+                border: colors.isDark
+                    ? Border(top: BorderSide(color: colors.border))
+                    : null,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 10),
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: colors.textTertiary.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(OneUiRadius.pill),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 14, 16, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Target device',
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.of(sheetContext).pop(),
+                          icon: Icon(
+                            Icons.close_rounded,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, thickness: 1, color: colors.divider),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < widget.devices.length; i++) ...[
+                            if (i > 0)
+                              Divider(
+                                height: 1,
+                                thickness: 1,
+                                indent: 58,
+                                endIndent: 12,
+                                color: colors.divider,
+                              ),
+                            _SheetDeviceOption(
+                              device: widget.devices[i],
+                              selected: widget.devices[i].id == current.id,
+                              onTap: () =>
+                                  Navigator.of(sheetContext)
+                                      .pop(widget.devices[i].id),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '$host · UDP ${item.port}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.mono(
-                    fontSize: 11,
-                    color: colors.textSecondary,
-                  ),
-                ),
-                Text(
-                  item.macAddress,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.mono(
-                    fontSize: 10.5,
-                    color: colors.textTertiary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
+
+    if (!mounted || selectedId == null || selectedId == _selectedDevice?.id) {
+      return;
+    }
+
+    setState(() {
+      _selectedDeviceId = selectedId;
+      _status = _WakeStatus.standby;
+      _resetTimer?.cancel();
+    });
   }
 
   @override
@@ -195,6 +235,9 @@ class _MobileWakeViewState extends State<MobileWakeView>
 
     final isTransmitting = _status == _WakeStatus.transmitting;
     final isSent = _status == _WakeStatus.sent;
+    final host = device.host.trim().isEmpty
+        ? '255.255.255.255'
+        : device.host.trim();
     final lastWakeLabel = device.lastWokenAt != null
         ? formatFriendlyTimestamp(context, device.lastWokenAt!)
         : 'Not sent yet';
@@ -206,13 +249,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
             : MediaQuery.sizeOf(context).height;
         final isShortWindow = availableHeight < 340;
         final needsScroll = availableHeight < 270;
-        final wakeButtonSize = isShortWindow
-            ? 64.0
-            : (availableHeight * 0.24).clamp(124.0, 174.0);
-        final dropdownWidth = constraints.maxWidth > 360
-            ? 360.0
-            : constraints.maxWidth;
-
+        final wakeButtonSize = (availableHeight * 0.25).clamp(64.0, 174.0);
         final accent = isTransmitting || isSent
             ? colors.success
             : colors.primary;
@@ -220,8 +257,8 @@ class _MobileWakeViewState extends State<MobileWakeView>
         final targetCard = OneUiCard(
           padding: EdgeInsets.fromLTRB(
             16,
-            isShortWindow ? 8 : 14,
-            10,
+            isShortWindow ? 8 : 12,
+            8,
             isShortWindow ? 10 : 14,
           ),
           child: Column(
@@ -242,91 +279,204 @@ class _MobileWakeViewState extends State<MobileWakeView>
                     ),
                   ),
                   if (widget.onCopyMac != null)
-                    IconButton(
-                      tooltip: 'Copy MAC address',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _copySelectedMac(device),
-                      icon: Icon(
-                        Icons.copy_rounded,
-                        size: 18,
-                        color: colors.textSecondary,
+                    SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: IconButton(
+                        tooltip: 'Copy MAC address',
+                        onPressed: () => _copySelectedMac(device),
+                        icon: Icon(
+                          Icons.copy_rounded,
+                          size: 18,
+                          color: colors.textSecondary,
+                        ),
                       ),
                     ),
-                  IconButton(
-                    tooltip: 'Edit device',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => widget.onEdit(device),
-                    icon: Icon(
-                      Icons.edit_outlined,
-                      size: 19,
-                      color: colors.textSecondary,
+                  PopupMenuButton<String>(
+                    tooltip: 'Device options',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 168,
+                      maxWidth: 220,
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Delete device',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => widget.onDelete(device),
-                    icon: Icon(
-                      Icons.delete_outline_rounded,
-                      size: 20,
-                      color: colors.danger,
+                    onSelected: (value) {
+                      if (value == 'edit') {
+                        widget.onEdit(device);
+                      } else if (value == 'copy') {
+                        _copySelectedMac(device);
+                      } else if (value == 'delete') {
+                        widget.onDelete(device);
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem<String>(
+                        value: 'edit',
+                        height: 44,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: colors.textSecondary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Edit device',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem<String>(
+                        value: 'copy',
+                        height: 44,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.copy_rounded,
+                              size: 18,
+                              color: colors.textSecondary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Copy MAC',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem<String>(
+                        value: 'delete',
+                        height: 44,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: colors.danger,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Delete',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: colors.danger,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: Icon(
+                          Icons.more_vert_rounded,
+                          size: 20,
+                          color: colors.textSecondary,
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Material(
                   color: colors.surfaceVariant.withValues(
                     alpha: colors.isDark ? 0.72 : 0.78,
                   ),
                   borderRadius: BorderRadius.circular(OneUiRadius.input),
-                ),
-                child: DropdownButton<String>(
-                  value: device.id,
-                  isExpanded: true,
-                  itemHeight: null,
-                  menuWidth: dropdownWidth,
-                  menuMaxHeight: MediaQuery.sizeOf(context).height * 0.6,
-                  borderRadius: BorderRadius.circular(20),
-                  elevation: 10,
-                  underline: const SizedBox.shrink(),
-                  dropdownColor: colors.surfaceElevated,
-                  iconEnabledColor: colors.textSecondary,
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                  alignment: AlignmentDirectional.centerStart,
-                  style: TextStyle(fontSize: 14, color: colors.textPrimary),
-                  selectedItemBuilder: (context) => [
-                    for (final item in widget.devices)
-                      _deviceDropdownEntry(
-                        context,
-                        item,
-                        selected: item.id == device.id,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: isTransmitting
+                        ? null
+                        : () => _openDevicePicker(device),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
                       ),
-                  ],
-                  items: [
-                    for (final item in widget.devices)
-                      DropdownMenuItem<String>(
-                        value: item.id,
-                        child: _deviceDropdownEntry(
-                          context,
-                          item,
-                          selected: item.id == device.id,
-                        ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: colors.primarySoft,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.computer_rounded,
+                              size: 19,
+                              color: colors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  device.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '$host · UDP ${device.port}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.mono(
+                                    fontSize: 11,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                                Text(
+                                  device.macAddress,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.mono(
+                                    fontSize: 10.5,
+                                    color: colors.textTertiary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(
+                            Icons.unfold_more_rounded,
+                            size: 20,
+                            color: colors.textSecondary,
+                          ),
+                        ],
                       ),
-                  ],
-                  onChanged: isTransmitting
-                      ? null
-                      : (id) {
-                          if (id == null) return;
-                          setState(() {
-                            _selectedDeviceId = id;
-                            _status = _WakeStatus.standby;
-                            _resetTimer?.cancel();
-                          });
-                        },
+                    ),
+                  ),
                 ),
               ),
               if (!isShortWindow) ...[
@@ -517,6 +667,89 @@ class _MobileWakeViewState extends State<MobileWakeView>
           ],
         );
       },
+    );
+  }
+}
+
+class _SheetDeviceOption extends StatelessWidget {
+  const _SheetDeviceOption({
+    required this.device,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Device device;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.oneUi;
+    final host = device.host.trim().isEmpty
+        ? '255.255.255.255'
+        : device.host.trim();
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: selected ? colors.primarySoft : colors.surfaceVariant,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.computer_rounded,
+                size: 19,
+                color: selected ? colors.primary : colors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    device.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? colors.primary : colors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$host · UDP ${device.port} · ${device.macAddress}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.mono(
+                      fontSize: 11,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (selected)
+              Icon(Icons.check_circle_rounded, size: 21, color: colors.primary)
+            else
+              Icon(
+                Icons.radio_button_unchecked_rounded,
+                size: 21,
+                color: colors.textTertiary,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

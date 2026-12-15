@@ -128,9 +128,7 @@ class _DeviceCardState extends State<DeviceCard> {
         decoration: BoxDecoration(
           color: colors.surface,
           borderRadius: BorderRadius.circular(OneUiRadius.card),
-          border: cardBorderColor == Colors.transparent
-              ? null
-              : Border.all(color: cardBorderColor),
+          border: Border.all(color: cardBorderColor),
           boxShadow: _isCardHovered ? colors.floatingShadow : colors.cardShadow,
         ),
         child: Column(
@@ -170,15 +168,23 @@ class _DeviceCardState extends State<DeviceCard> {
                           height: 1.25,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        targetSummary,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: colors.textSecondary,
-                        ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          OneUiBadge(label: scopeLabel),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              targetSummary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -295,30 +301,30 @@ class _DeviceCardState extends State<DeviceCard> {
               ],
             ),
 
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                OneUiBadge(label: scopeLabel),
-                if (hasExtraBadges && widget.device.packetCount > 1)
-                  OneUiBadge(
-                    label: '${widget.device.packetCount}x packets',
-                    color: colors.textSecondary,
-                    backgroundColor: colors.surfaceVariant,
-                    monospace: true,
-                  ),
-                if (hasExtraBadges &&
-                    widget.device.internalPort != null &&
-                    widget.device.internalPort != widget.device.port)
-                  OneUiBadge(
-                    label: 'LAN :${widget.device.internalPort}',
-                    color: colors.textSecondary,
-                    backgroundColor: colors.surfaceVariant,
-                    monospace: true,
-                  ),
-              ],
-            ),
+            if (hasExtraBadges) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (widget.device.packetCount > 1)
+                    OneUiBadge(
+                      label: '${widget.device.packetCount}x packets',
+                      color: colors.textSecondary,
+                      backgroundColor: colors.surfaceVariant,
+                      monospace: true,
+                    ),
+                  if (widget.device.internalPort != null &&
+                      widget.device.internalPort != widget.device.port)
+                    OneUiBadge(
+                      label: 'LAN :${widget.device.internalPort}',
+                      color: colors.textSecondary,
+                      backgroundColor: colors.surfaceVariant,
+                      monospace: true,
+                    ),
+                ],
+              ),
+            ],
 
             const SizedBox(height: 12),
 
@@ -334,57 +340,60 @@ class _DeviceCardState extends State<DeviceCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Semantics(
-                    button: true,
-                    label: 'Copy MAC address',
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      onEnter: (_) => setState(() => _isCopyHovered = true),
-                      onExit: (_) => setState(() => _isCopyHovered = false),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: _handleCopyMac,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 74,
-                                child: Text(
-                                  'MAC',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: colors.textTertiary,
+                  Tooltip(
+                    message: 'Copy MAC address',
+                    child: Semantics(
+                      button: true,
+                      label: 'Copy MAC address',
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        onEnter: (_) => setState(() => _isCopyHovered = true),
+                        onExit: (_) => setState(() => _isCopyHovered = false),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: _handleCopyMac,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 74,
+                                  child: Text(
+                                    'MAC',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: colors.textTertiary,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  widget.device.macAddress,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.mono(
-                                    fontSize: 12.5,
-                                    color: _isCopyHovered || _recentlyCopied
-                                        ? colors.textPrimary
-                                        : colors.textSecondary,
+                                Expanded(
+                                  child: Text(
+                                    widget.device.macAddress,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.mono(
+                                      fontSize: 12.5,
+                                      color: _isCopyHovered || _recentlyCopied
+                                          ? colors.textPrimary
+                                          : colors.textSecondary,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              Icon(
-                                _recentlyCopied
-                                    ? Icons.check_rounded
-                                    : Icons.copy_rounded,
-                                size: 14,
-                                color: _recentlyCopied
-                                    ? colors.success
-                                    : _isCopyHovered
-                                    ? colors.primary
-                                    : colors.textTertiary,
-                              ),
-                            ],
+                                const SizedBox(width: 6),
+                                Icon(
+                                  _recentlyCopied
+                                      ? Icons.check_rounded
+                                      : Icons.copy_rounded,
+                                  size: 14,
+                                  color: _recentlyCopied
+                                      ? colors.success
+                                      : _isCopyHovered
+                                      ? colors.primary
+                                      : colors.textTertiary,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

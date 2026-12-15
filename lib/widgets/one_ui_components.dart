@@ -243,45 +243,39 @@ class _SidebarNavTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.oneUi;
-    return Tooltip(
-      message: destination.label,
-      waitDuration: const Duration(milliseconds: 500),
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: destination.label,
-        child: Material(
-          color: selected ? colors.primarySoft : Colors.transparent,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: destination.label,
+      child: Material(
+        color: selected ? colors.primarySoft : Colors.transparent,
+        borderRadius: BorderRadius.circular(OneUiRadius.pill),
+        child: InkWell(
           borderRadius: BorderRadius.circular(OneUiRadius.pill),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(OneUiRadius.pill),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  Icon(
-                    selected ? destination.selectedIcon : destination.icon,
-                    size: 21,
-                    color: selected ? colors.primary : colors.textSecondary,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      destination.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: selected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: selected ? colors.primary : colors.textPrimary,
-                      ),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Icon(
+                  selected ? destination.selectedIcon : destination.icon,
+                  size: 21,
+                  color: selected ? colors.primary : colors.textSecondary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    destination.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: selected ? colors.primary : colors.textPrimary,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -397,7 +391,7 @@ class _CompactNavItem extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(OneUiRadius.pill),
+            borderRadius: BorderRadius.circular(18),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
@@ -407,7 +401,7 @@ class _CompactNavItem extends StatelessWidget {
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
+                      horizontal: 16,
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
@@ -426,7 +420,7 @@ class _CompactNavItem extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 11.5,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       color: activeColor,
                     ),
@@ -533,6 +527,231 @@ class OneUiPageHeader extends StatelessWidget {
   }
 }
 
+/// Pinned collapsible One UI viewing-area header + width-constrained scrollable
+/// body so back navigation and key actions stay accessible while scrolled.
+class OneUiCollapsibleBody extends StatefulWidget {
+  const OneUiCollapsibleBody({
+    super.key,
+    required this.title,
+    required this.children,
+    this.eyebrow,
+    this.subtitle,
+    this.trailing,
+    this.showBackButton = false,
+    this.onBack,
+    this.maxWidth = OneUiSpacing.formMaxWidth,
+    this.horizontalPadding = 16,
+    this.compact = false,
+  });
+
+  final String title;
+  final List<Widget> children;
+  final String? eyebrow;
+  final String? subtitle;
+  final Widget? trailing;
+  final bool showBackButton;
+  final VoidCallback? onBack;
+  final double maxWidth;
+  final double horizontalPadding;
+  final bool compact;
+
+  @override
+  State<OneUiCollapsibleBody> createState() => _OneUiCollapsibleBodyState();
+}
+
+class _OneUiCollapsibleBodyState extends State<OneUiCollapsibleBody> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.oneUi;
+    final hasTopActions = widget.showBackButton || widget.trailing != null;
+    final topPadding = MediaQuery.paddingOf(context).top;
+    final minBarHeight = topPadding + (hasTopActions ? 60.0 : 52.0);
+    final extraSubtitleHeight = widget.subtitle != null ? 26.0 : 0.0;
+    final extraEyebrowHeight = widget.eyebrow != null ? 24.0 : 0.0;
+    final baseExpanded = hasTopActions
+        ? (widget.compact ? 98.0 : 104.0)
+        : (widget.compact ? 64.0 : 72.0);
+    final expandedBarHeight =
+        topPadding + baseExpanded + extraEyebrowHeight + extraSubtitleHeight;
+    final range = (expandedBarHeight - minBarHeight).clamp(1.0, 220.0);
+
+    return Stack(
+      children: [
+        SingleChildScrollView(
+          controller: _scrollController,
+          padding: EdgeInsets.fromLTRB(
+            widget.horizontalPadding,
+            expandedBarHeight + 8,
+            widget.horizontalPadding,
+            28,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: widget.maxWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: widget.children,
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: AnimatedBuilder(
+            animation: _scrollController,
+            builder: (context, _) {
+              final offset = _scrollController.hasClients
+                  ? _scrollController.offset.clamp(0.0, range)
+                  : 0.0;
+              final t = (offset / range).clamp(0.0, 1.0);
+              final currentHeight =
+                  expandedBarHeight - (expandedBarHeight - minBarHeight) * t;
+              final fadeMeta = (1.0 - (t * 2.1)).clamp(0.0, 1.0);
+              final titleSize = widget.compact
+                  ? (24.0 - (5.0 * t))
+                  : (30.0 - (11.0 * t));
+              final collapsedLeft = widget.showBackButton ? 58.0 : 4.0;
+              final titleLeft = 4.0 + (collapsedLeft - 4.0) * t;
+              final collapsedBottom = hasTopActions ? 17.0 : 14.0;
+              final expandedBottom = widget.subtitle != null ? 32.0 : 12.0;
+              final titleBottom =
+                  expandedBottom + (collapsedBottom - expandedBottom) * t;
+              final titleRight = widget.trailing != null
+                  ? 132.0 * t + 4.0
+                  : 4.0;
+
+              return SizedBox(
+                height: currentHeight,
+                child: MetaData(
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: colors.canvas,
+                      border: Border(
+                        bottom: BorderSide(
+                          color: colors.divider.withValues(
+                            alpha: t > 0.85 ? 1 : 0,
+                          ),
+                        ),
+                      ),
+                    ),
+                    child: SafeArea(
+                      bottom: false,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: widget.maxWidth,
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: widget.horizontalPadding,
+                            ),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (widget.eyebrow != null && fadeMeta > 0.02)
+                                  Positioned(
+                                    left: 4,
+                                    right: 4,
+                                    bottom: titleBottom + 40,
+                                    child: Opacity(
+                                      opacity: fadeMeta,
+                                      child: Text(
+                                        widget.eyebrow!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: 0.7,
+                                          color: colors.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                Positioned(
+                                  left: titleLeft,
+                                  right: titleRight,
+                                  bottom: titleBottom,
+                                  child: Text(
+                                    widget.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: titleSize,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: -0.5 + (0.3 * t),
+                                      color: colors.textPrimary,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                ),
+                                if (widget.subtitle != null && fadeMeta > 0.02)
+                                  Positioned(
+                                    left: 4,
+                                    right: 4,
+                                    bottom: 8,
+                                    child: Opacity(
+                                      opacity: fadeMeta,
+                                      child: Text(
+                                        widget.subtitle!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                if (hasTopActions)
+                                  Positioned(
+                                    top: 8,
+                                    left: 0,
+                                    right: 0,
+                                    height: 44,
+                                    child: Row(
+                                      children: [
+                                        if (widget.showBackButton)
+                                          _BackIconButton(
+                                            onPressed:
+                                                widget.onBack ??
+                                                () =>
+                                                    Navigator.of(context)
+                                                        .maybePop(),
+                                          ),
+                                        const Spacer(),
+                                        ?widget.trailing,
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _BackIconButton extends StatelessWidget {
   const _BackIconButton({required this.onPressed});
 
@@ -583,9 +802,7 @@ class OneUiCard extends StatelessWidget {
         borderColor ?? (colors.isDark ? colors.border : Colors.transparent);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
-      side: effectiveBorder == Colors.transparent
-          ? BorderSide.none
-          : BorderSide(color: effectiveBorder),
+      side: BorderSide(color: effectiveBorder),
     );
 
     return Container(
@@ -1111,6 +1328,17 @@ class OneUiBottomActionBar extends StatelessWidget {
                           alignment: WrapAlignment.end,
                           children: children,
                         ),
+                      ],
+                    );
+                  }
+                  if (leading == null &&
+                      constraints.maxWidth < 400 &&
+                      children.length == 2) {
+                    return Row(
+                      children: [
+                        Expanded(child: children[0]),
+                        const SizedBox(width: 10),
+                        Expanded(child: children[1]),
                       ],
                     );
                   }

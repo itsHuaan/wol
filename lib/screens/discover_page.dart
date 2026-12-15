@@ -154,82 +154,56 @@ class _DiscoverPageState extends State<DiscoverPage>
 
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: OneUiNavShell(
-        currentDestination: OneUiNavDestination.discover,
-        onDestinationSelected: _handleDestination,
-        showMobileBottomNav: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final height = constraints.maxHeight;
-            final isTablet = width >= OneUiBreakpoints.tablet;
-            final isCompact = height < OneUiBreakpoints.shortWindow;
-            final horizontalPadding = isTablet ? 32.0 : 16.0;
+      body: LayoutBuilder(
+        builder: (context, outerConstraints) {
+          final hasRailOrSidebar =
+              outerConstraints.maxWidth >= OneUiBreakpoints.tablet;
 
-            return SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
-                        horizontalPadding,
-                        0,
-                        horizontalPadding,
-                        28,
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: OneUiSpacing.discoverMaxWidth,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              OneUiPageHeader(
-                                horizontalPadding: 4,
-                                compact: isCompact,
-                                showBackButton: true,
-                                eyebrow: 'LOCAL NETWORK SCAN',
-                                title: 'Scan Local Network',
-                                subtitle: subnetLabel == null
-                                    ? 'Probe active hosts on your local subnet and pre-fill device setup.'
-                                    : (_isLoading
-                                          ? 'Probing $subnetLabel...'
-                                          : 'Subnet: $subnetLabel · ${_devices.length} reachable'),
-                                trailing: WolButton(
-                                  variant: WolButtonVariant.secondary,
-                                  size: WolButtonSize.sm,
-                                  disabled: _isLoading,
-                                  onPressed: _fetchDevices,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      RotationTransition(
-                                        turns: _spinController,
-                                        child: const Icon(
-                                          Icons.sync_rounded,
-                                          size: 16,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(_isLoading ? 'Scanning' : 'Rescan'),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              _buildBody(context),
-                            ],
-                          ),
+          return OneUiNavShell(
+            currentDestination: OneUiNavDestination.discover,
+            onDestinationSelected: _handleDestination,
+            showMobileBottomNav: false,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final height = constraints.maxHeight;
+                final isCompact = height < OneUiBreakpoints.shortWindow;
+                final horizontalPadding = hasRailOrSidebar ? 32.0 : 16.0;
+
+                return OneUiCollapsibleBody(
+                  maxWidth: OneUiSpacing.discoverMaxWidth,
+                  horizontalPadding: horizontalPadding,
+                  compact: isCompact,
+                  showBackButton: !hasRailOrSidebar,
+                  eyebrow: 'LOCAL NETWORK SCAN',
+                  title: 'Scan Local Network',
+                  subtitle: subnetLabel == null
+                      ? 'Probe active hosts on your local subnet and pre-fill device setup.'
+                      : (_isLoading
+                            ? 'Probing $subnetLabel...'
+                            : 'Subnet: $subnetLabel · ${_devices.length} reachable'),
+                  trailing: WolButton(
+                    variant: WolButtonVariant.secondary,
+                    size: WolButtonSize.sm,
+                    disabled: _isLoading,
+                    onPressed: _fetchDevices,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        RotationTransition(
+                          turns: _spinController,
+                          child: const Icon(Icons.sync_rounded, size: 16),
                         ),
-                      ),
+                        const SizedBox(width: 6),
+                        Text(_isLoading ? 'Scanning' : 'Rescan'),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            );
-          },
-        ),
+                  children: [_buildBody(context)],
+                );
+              },
+            ),
+          );
+        },
       ),
     );
   }
@@ -373,6 +347,17 @@ class _DiscoverPageState extends State<DiscoverPage>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_isLoading) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(OneUiRadius.pill),
+            child: LinearProgressIndicator(
+              minHeight: 4,
+              backgroundColor: colors.surfaceVariant,
+              color: colors.primary,
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
         if (hasMissingMacs) ...[
           const OneUiInfoBanner(
             message: 'OS privacy restrictions prevent reading MAC addresses on some devices. Select a host to pre-fill its subnet, then enter its MAC address.',
@@ -384,6 +369,24 @@ class _DiscoverPageState extends State<DiscoverPage>
             controller: _filterController,
             placeholder: 'Filter by IP, MAC, or interface...',
             prefix: const Icon(Icons.search_rounded, size: 19),
+            suffix: _filterQuery.isNotEmpty
+                ? IconButton(
+                    tooltip: 'Clear filter',
+                    onPressed: () {
+                      _filterController.clear();
+                      setState(() => _filterQuery = '');
+                    },
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: colors.textSecondary,
+                    ),
+                  )
+                : null,
             onChanged: (val) => setState(() => _filterQuery = val),
           ),
           const SizedBox(height: 16),
@@ -404,7 +407,7 @@ class _DiscoverPageState extends State<DiscoverPage>
                 '${visibleDevices.length} device${visibleDevices.length == 1 ? '' : 's'} ready to add',
           ),
           OneUiGroupedCard(
-            dividerIndent: 68,
+            dividerIndent: 70,
             children: [
               for (final device in visibleDevices)
                 _DiscoveredDeviceRow(
