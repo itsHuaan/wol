@@ -46,7 +46,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
       isLoading: _isRefreshing,
       tooltip: 'Refresh ARP cache',
       onPressed: _isRefreshing ? null : _handleRefresh,
-      child: Text(_isRefreshing ? 'Refreshing...' : 'Refresh'),
+      child: Text(_isRefreshing ? 'Refreshing...' : 'Refresh ARP'),
     );
 
     return Container(
@@ -57,6 +57,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
         border: Border.all(color: AppColors.graphite800),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
             child: Column(
@@ -89,6 +90,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
               ],
             ),
           ),
+          const SizedBox(width: 8),
           const SizedBox(width: 12),
           actionButton,
         ],

@@ -36,6 +36,7 @@ class DeviceRepository {
     int? internalPort,
     int packetCount = 1,
     WakeMode wakeMode = WakeMode.magic,
+    bool internalNetwork = false,
   }) async {
     final devices = await loadDevices();
     final now = DateTime.now();
@@ -48,6 +49,7 @@ class DeviceRepository {
       internalPort: internalPort,
       packetCount: packetCount < 1 ? 1 : packetCount,
       wakeMode: wakeMode,
+      internalNetwork: internalNetwork,
       createdAt: now,
       updatedAt: now,
     );

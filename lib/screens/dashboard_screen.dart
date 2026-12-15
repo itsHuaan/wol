@@ -133,7 +133,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         final raw = e.toString();
         final message = raw.isNotEmpty ? raw : 'Failed to wake ${device.name}';
         final needsRouter =
-            _settings.syncArpWithWake && !_settings.hasRouterConfig;
+            _settings.syncArpWithWake &&
+            !_settings.hasRouterConfigFor(device.internalNetwork);
         widget.toastController.error(
           needsRouter
               ? '$message Open Settings to configure OpenWrt router credentials.'
@@ -165,6 +166,19 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
+  Future<void> _setSyncArpWithWake(bool enabled) async {
+    final previous = _settings;
+    final updated = previous.copyWith(syncArpWithWake: enabled);
+    setState(() => _settings = updated);
+    try {
+      await widget.settingsRepository.saveSettings(updated);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _settings = previous);
+      widget.toastController.error('Failed to save wake behavior');
+    }
+  }
+
   Future<void> _openAddModal({
     String? prefillMac,
     String? prefillHost,
@@ -185,7 +199,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           port: data.port,
           internalPort: data.internalPort,
           packetCount: data.packetCount,
-          wakeMode: data.wakeMode,
+          internalNetwork: data.internalNetwork,
         );
         widget.toastController.success('Device added');
         await _refreshDevices();
@@ -209,7 +223,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             internalPort: data.internalPort,
             clearInternalPort: data.internalPort == null,
             packetCount: data.packetCount,
-            wakeMode: data.wakeMode,
+            internalNetwork: data.internalNetwork,
           ),
         );
         widget.toastController.success('Device updated');
@@ -260,15 +274,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _openSettingsModal() async {
-    final routerSectionExpanded = await widget.settingsRepository
-        .loadRouterSectionExpanded();
-    if (!mounted) return;
     await showSettingsModal(
       context: context,
       initialSettings: _settings,
-      initialRouterSectionExpanded: routerSectionExpanded,
-      onRouterSectionExpandedChanged:
-          widget.settingsRepository.saveRouterSectionExpanded,
       showUpdateChecker: Platform.isAndroid,
       onCheckForUpdates: () => _checkForAppUpdates(),
       onSave: (updated) async {
@@ -279,24 +287,6 @@ class _DashboardScreenState extends State<DashboardScreen>
         }
       },
     );
-  }
-
-  Future<void> _toggleNetworkMode() async {
-    final updated = _settings.copyWith(
-      internalNetwork: !_settings.internalNetwork,
-    );
-    setState(() => _settings = updated);
-    try {
-      await widget.settingsRepository.saveSettings(updated);
-    } catch (_) {
-      if (!mounted) return;
-      setState(
-        () => _settings = _settings.copyWith(
-          internalNetwork: !updated.internalNetwork,
-        ),
-      );
-      widget.toastController.error('Failed to save network mode');
-    }
   }
 
   Future<void> _checkForAppUpdates() async {
@@ -407,57 +397,64 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 ),
                               ),
                               Tooltip(
-                                message: _settings.internalNetwork
-                                    ? 'LAN router profile'
-                                    : 'WAN router profile',
+                                message: _settings.syncArpWithWake
+                                    ? 'Full wake: router sync + magic packet'
+                                    : 'Magic packet only · tap for full wake',
                                 child: Semantics(
                                   button: true,
-                                  label: 'Network mode',
-                                  value: _settings.internalNetwork
-                                      ? 'LAN'
-                                      : 'WAN',
-                                  child: SizedBox(
-                                    height: 32,
-                                    child: Material(
-                                      color: Colors.transparent,
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(8),
-                                        onTap: _toggleNetworkMode,
-                                        child: Container(
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: width < 360 ? 4 : 10,
+                                  label: 'Wake mode',
+                                  value: _settings.syncArpWithWake
+                                      ? 'Router sync plus magic packet'
+                                      : 'Magic packet only',
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(7),
+                                      onTap: () => _setSyncArpWithWake(
+                                        !_settings.syncArpWithWake,
+                                      ),
+                                      child: Container(
+                                        height: 30,
+                                        padding: const EdgeInsets.symmetric(horizontal: 7),
+                                        decoration: BoxDecoration(
+                                          color: _settings.syncArpWithWake
+                                              ? AppColors.busbar500.withValues(alpha: 0.14)
+                                              : AppColors.graphite850,
+                                          borderRadius: BorderRadius.circular(7),
+                                          border: Border.all(
+                                            color: _settings.syncArpWithWake
+                                                ? AppColors.busbar500.withValues(alpha: 0.5)
+                                                : AppColors.graphite700,
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.busbar500
-                                                .withValues(alpha: 0.12),
-                                            borderRadius: BorderRadius.circular(
-                                              8,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              _settings.syncArpWithWake ? Icons.sync : Icons.bolt,
+                                              size: 14,
+                                              color: _settings.syncArpWithWake
+                                                  ? AppColors.busbar400
+                                                  : AppColors.ash400,
                                             ),
-                                            border: Border.all(
-                                              color: AppColors.busbar500
-                                                  .withValues(alpha: 0.45),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              _settings.syncArpWithWake ? 'FULL' : 'PACKET',
+                                              style: AppTypography.sans(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w700,
+                                                color: _settings.syncArpWithWake
+                                                    ? AppColors.busbar400
+                                                    : AppColors.ash400,
+                                              ),
                                             ),
-                                          ),
-                                          alignment: Alignment.center,
-                                          child: Text(
-                                            _settings.internalNetwork
-                                                ? (width < 480 ? 'LAN' : 'LAN')
-                                                : (width < 480 ? 'WAN' : 'WAN'),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: AppTypography.sans(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w700,
-                                              color: AppColors.busbar400,
-                                            ),
-                                          ),
+                                          ],
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 4),
                               SizedBox(
                                 width: width < 360 ? 32 : 44,
                                 height: 44,
@@ -523,13 +520,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                               ),
                             ),
                           ),
-                          SafeArea(
-                            top: false,
-                            child: Visibility(
-                              visible: !_settings.syncArpWithWake,
-                              maintainState: true,
-                              maintainAnimation: true,
-                              maintainSize: true,
+                          if (!_settings.syncArpWithWake)
+                            SafeArea(
+                              top: false,
                               child: Center(
                                 child: ConstrainedBox(
                                   constraints: const BoxConstraints(
@@ -550,7 +543,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                     );

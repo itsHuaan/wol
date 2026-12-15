@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import '../models/app_settings.dart';
 import '../models/device.dart';
-import '../models/wake_mode.dart';
 import '../models/wol_result.dart';
 import '../utils/mac_utils.dart';
 import '../utils/network_validators.dart';
@@ -72,8 +71,8 @@ class WolService {
 
     // Full is an explicit per-device request to synchronize the router. Keep
     // the legacy global option effective for devices configured before modes.
-    if (device.wakeMode == WakeMode.full || settings.syncArpWithWake) {
-      await _applyRouterPortForwarding(settings);
+    if (settings.syncArpWithWake) {
+      await _applyRouterPortForwarding(settings, internal: device.internalNetwork);
       routerApplied = true;
     }
 
@@ -211,19 +210,22 @@ class WolService {
 
   /// Mirrors wake-pc.sh `router_login` + `router_apply_portfwd` via native
   /// `dart:io` HttpClient without invoking curl or a shell.
-  Future<void> _applyRouterPortForwarding(AppSettings settings) async {
-    if (!settings.hasRouterConfig) {
+  Future<void> _applyRouterPortForwarding(AppSettings settings, {required bool internal}) async {
+    final routerHost = settings.routerHostFor(internal);
+    final routerUser = settings.routerUserFor(internal);
+    final routerPassword = settings.routerPasswordFor(internal);
+    if (routerHost.trim().isEmpty || routerUser.trim().isEmpty || routerPassword.isEmpty) {
       throw const WolException(
         'Full mode requires router host, username, and password in Settings.',
       );
     }
-    if (!isValidRouterUrl(settings.activeRouterHost)) {
+    if (!isValidRouterUrl(routerHost)) {
       throw WolException(
-        "Invalid router URL: '${settings.activeRouterHost}' (expected http:// or https://)",
+        "Invalid router URL: '$routerHost' (expected http:// or https://)",
       );
     }
 
-    final configuredUrl = settings.activeRouterHost.trim().replaceAll(
+    final configuredUrl = routerHost.trim().replaceAll(
       RegExp(r'/+$'),
       '',
     );
@@ -245,8 +247,8 @@ class WolService {
         client: client,
         ubusUri: ubusUri,
         referer: configuredUrl,
-        username: settings.activeRouterUser.trim(),
-        password: settings.activeRouterPassword,
+        username: routerUser.trim(),
+        password: routerPassword,
         timeout: timeout,
       );
 

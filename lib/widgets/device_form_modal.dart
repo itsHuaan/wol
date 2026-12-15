@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/app_settings.dart';
 import '../models/device.dart';
-import '../models/wake_mode.dart';
 import '../theme/app_theme.dart';
 import '../utils/mac_utils.dart';
 import '../utils/network_validators.dart';
@@ -19,7 +18,7 @@ class DeviceFormData {
     required this.port,
     this.internalPort,
     required this.packetCount,
-    required this.wakeMode,
+    required this.internalNetwork,
   });
 
   final String name;
@@ -28,7 +27,7 @@ class DeviceFormData {
   final int port;
   final int? internalPort;
   final int packetCount;
-  final WakeMode wakeMode;
+  final bool internalNetwork;
 }
 
 Future<void> showDeviceFormModal({
@@ -88,7 +87,7 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
 
   bool _showAdvanced = false;
   bool _isLoading = false;
-  late WakeMode _wakeMode;
+  late bool _internalNetwork;
 
   String? _nameError;
   String? _macError;
@@ -103,7 +102,7 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
   void initState() {
     super.initState();
     final d = widget.initialDevice;
-    _wakeMode = d?.wakeMode ?? widget.settings.defaultWakeMode;
+    _internalNetwork = d?.internalNetwork ?? false;
     final discoveredIp = widget.prefillDiscoveredIp?.trim();
     final initialHost =
         d?.host ?? (widget.prefillHost ?? discoveredIp ?? 'itshuaan.ddns.net');
@@ -228,7 +227,7 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
           port: port!,
           internalPort: internalPort,
           packetCount: count!,
-          wakeMode: _wakeMode,
+          internalNetwork: _internalNetwork,
         ),
       );
       if (mounted) Navigator.of(context).pop();
@@ -396,6 +395,20 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
                   ],
 
                   const SizedBox(height: 16),
+                  Text('NETWORK SCOPE', style: AppTypography.eyebrow),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Choose how you connect to this device. LAN and WAN use their matching router profiles.',
+                    style: AppTypography.sans(fontSize: 12, color: AppColors.ash400, height: 1.4),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: _ScopeChoice(label: 'LAN · Local network', selected: _internalNetwork, onTap: _isLoading ? null : () => setState(() => _internalNetwork = true))),
+                    const SizedBox(width: 8),
+                    Expanded(child: _ScopeChoice(label: 'WAN · Internet', selected: !_internalNetwork, onTap: _isLoading ? null : () => setState(() => _internalNetwork = false))),
+                  ]),
+
+                  const SizedBox(height: 16),
 
                   // Collapsible Advanced Options
                   InkWell(
@@ -452,36 +465,6 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Wake Mode', style: AppTypography.eyebrow),
-                          const SizedBox(height: 6),
-                          DropdownButtonFormField<WakeMode>(
-                            initialValue: _wakeMode,
-                            decoration: const InputDecoration(
-                              isDense: true,
-                              filled: true,
-                              fillColor: AppColors.graphite900,
-                              border: OutlineInputBorder(),
-                            ),
-                            dropdownColor: AppColors.graphite850,
-                            items: const [
-                              DropdownMenuItem(
-                                value: WakeMode.magic,
-                                child: Text('Magic packet only'),
-                              ),
-                              DropdownMenuItem(
-                                value: WakeMode.full,
-                                child: Text('Router sync + magic packet'),
-                              ),
-                            ],
-                            onChanged: _isLoading
-                                ? null
-                                : (mode) {
-                                    if (mode != null) {
-                                      setState(() => _wakeMode = mode);
-                                    }
-                                  },
-                          ),
-                          const SizedBox(height: 14),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -550,4 +533,28 @@ class _DeviceFormDialogState extends State<_DeviceFormDialog> {
       ),
     );
   }
+}
+
+class _ScopeChoice extends StatelessWidget {
+  const _ScopeChoice({required this.label, required this.selected, this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(8),
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected ? AppColors.busbar500.withValues(alpha: 0.14) : AppColors.graphite900,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: selected ? AppColors.busbar500 : AppColors.graphite800),
+      ),
+      child: Text(label, style: AppTypography.sans(fontSize: 12, fontWeight: FontWeight.w700, color: selected ? AppColors.busbar400 : AppColors.ash400)),
+    ),
+  );
 }

@@ -3,7 +3,6 @@ import 'wake_mode.dart';
 class AppSettings {
   const AppSettings({
     this.syncArpWithWake = false,
-    this.internalNetwork = false,
     this.lastArpRefresh,
     this.defaultWakeMode = WakeMode.magic,
     this.defaultPort = 55559,
@@ -21,8 +20,6 @@ class AppSettings {
 
   /// Mirrors SettingsContext.jsx `syncArpWithWake`.
   final bool syncArpWithWake;
-  /// Selects the LAN or internet connection profile.
-  final bool internalNetwork;
   final DateTime? lastArpRefresh;
 
   /// Default parameters mirroring wake-pc.sh flags (`--mode`, `--port`, `--count`).
@@ -41,18 +38,16 @@ class AppSettings {
   final String internalRouterUser;
   final String internalRouterPassword;
 
-  String get activeRouterHost => internalNetwork ? internalRouterHost : routerHost;
-  String get activeRouterUser => internalNetwork ? internalRouterUser : routerUser;
-  String get activeRouterPassword => internalNetwork ? internalRouterPassword : routerPassword;
-
-  bool get hasRouterConfig =>
-      activeRouterHost.trim().isNotEmpty &&
-      activeRouterUser.trim().isNotEmpty &&
-      activeRouterPassword.isNotEmpty;
+  String routerHostFor(bool internal) => internal ? internalRouterHost : routerHost;
+  String routerUserFor(bool internal) => internal ? internalRouterUser : routerUser;
+  String routerPasswordFor(bool internal) => internal ? internalRouterPassword : routerPassword;
+  bool hasRouterConfigFor(bool internal) =>
+      routerHostFor(internal).trim().isNotEmpty &&
+      routerUserFor(internal).trim().isNotEmpty &&
+      routerPasswordFor(internal).isNotEmpty;
 
   AppSettings copyWith({
     bool? syncArpWithWake,
-    bool? internalNetwork,
     DateTime? lastArpRefresh,
     bool clearLastArpRefresh = false,
     WakeMode? defaultWakeMode,
@@ -70,7 +65,6 @@ class AppSettings {
   }) {
     return AppSettings(
       syncArpWithWake: syncArpWithWake ?? this.syncArpWithWake,
-      internalNetwork: internalNetwork ?? this.internalNetwork,
       lastArpRefresh:
           clearLastArpRefresh ? null : (lastArpRefresh ?? this.lastArpRefresh),
       defaultWakeMode: defaultWakeMode ?? this.defaultWakeMode,
@@ -91,7 +85,6 @@ class AppSettings {
   Map<String, dynamic> toJson() {
     return {
       'syncArpWithWake': syncArpWithWake,
-      'internalNetwork': internalNetwork,
       if (lastArpRefresh != null)
         'lastArpRefresh': lastArpRefresh!.toIso8601String(),
       'defaultWakeMode': defaultWakeMode.wireValue,
@@ -122,7 +115,6 @@ class AppSettings {
 
     return AppSettings(
       syncArpWithWake: json['syncArpWithWake'] == true,
-      internalNetwork: json['internalNetwork'] == true,
       lastArpRefresh: json['lastArpRefresh'] != null
           ? DateTime.tryParse(json['lastArpRefresh'].toString())
           : null,

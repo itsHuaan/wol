@@ -97,7 +97,7 @@ class _DeviceCardState extends State<DeviceCard> {
         : '255.255.255.255';
     final targetPort = widget.device.port;
     final targetLabel = '$hostText:$targetPort';
-    final targetSummary = _describeTargetSummary(hostText, targetPort);
+    final targetSummary = '${widget.device.internalNetwork ? 'LAN' : 'WAN'} · ${_describeTargetSummary(hostText, targetPort)}';
 
     final lastWakeText = widget.device.lastWokenAt != null
         ? formatFriendlyTimestamp(context, widget.device.lastWokenAt!)

@@ -13,8 +13,6 @@ Future<void> showSettingsModal({
   required BuildContext context,
   required AppSettings initialSettings,
   required Future<void> Function(AppSettings updated) onSave,
-  required bool initialRouterSectionExpanded,
-  required Future<void> Function(bool expanded) onRouterSectionExpandedChanged,
   required Future<void> Function() onCheckForUpdates,
   required bool showUpdateChecker,
 }) async {
@@ -24,28 +22,21 @@ Future<void> showSettingsModal({
     builder: (_) => _SettingsDialog(
       initialSettings: initialSettings,
       onSave: onSave,
-      initialRouterSectionExpanded: initialRouterSectionExpanded,
-      onRouterSectionExpandedChanged: onRouterSectionExpandedChanged,
       onCheckForUpdates: onCheckForUpdates,
       showUpdateChecker: showUpdateChecker,
     ),
   );
 }
-
 class _SettingsDialog extends StatefulWidget {
   const _SettingsDialog({
     required this.initialSettings,
     required this.onSave,
-    required this.initialRouterSectionExpanded,
-    required this.onRouterSectionExpandedChanged,
     required this.onCheckForUpdates,
     required this.showUpdateChecker,
   });
 
   final AppSettings initialSettings;
   final Future<void> Function(AppSettings updated) onSave;
-  final bool initialRouterSectionExpanded;
-  final Future<void> Function(bool expanded) onRouterSectionExpandedChanged;
   final Future<void> Function() onCheckForUpdates;
   final bool showUpdateChecker;
 
@@ -54,26 +45,21 @@ class _SettingsDialog extends StatefulWidget {
 }
 
 class _SettingsDialogState extends State<_SettingsDialog> {
-  late bool _syncArpWithWake;
-  late bool _internalNetwork;
+  late bool _editingLanRouter;
   late bool _routerInsecureTls;
-  late bool _showRouterSection;
   bool _isSaving = false;
   bool _isCheckingForUpdates = false;
-  late String _lanRouterHost;
-  late String _lanRouterUser;
-  late String _lanRouterPassword;
-  late String _wanRouterHost;
-  late String _wanRouterUser;
-  late String _wanRouterPassword;
-
-  late final TextEditingController _routerHostController;
-  late final TextEditingController _routerUserController;
-  late final TextEditingController _routerPassController;
+  late final TextEditingController _lanRouterHostController;
+  late final TextEditingController _lanRouterUserController;
+  late final TextEditingController _lanRouterPassController;
+  late final TextEditingController _wanRouterHostController;
+  late final TextEditingController _wanRouterUserController;
+  late final TextEditingController _wanRouterPassController;
   late final TextEditingController _timeoutController;
 
   String? _timeoutError;
-  String? _routerHostError;
+  String? _lanRouterHostError;
+  String? _wanRouterHostError;
   String? _saveError;
   late final Future<String?> _appVersion;
 
@@ -85,20 +71,18 @@ class _SettingsDialogState extends State<_SettingsDialog> {
         .then<String?>((version) => version)
         .catchError((_) => null);
     final s = widget.initialSettings;
-    _syncArpWithWake = s.syncArpWithWake;
-    _internalNetwork = s.internalNetwork;
+    _editingLanRouter = false;
     _routerInsecureTls = s.routerInsecureTls;
-    _showRouterSection = widget.initialRouterSectionExpanded;
-    _lanRouterHost = s.internalRouterHost;
-    _lanRouterUser = s.internalRouterUser;
-    _lanRouterPassword = s.internalRouterPassword;
-    _wanRouterHost = s.routerHost;
-    _wanRouterUser = s.routerUser;
-    _wanRouterPassword = s.routerPassword;
-
-    _routerHostController = TextEditingController(text: s.activeRouterHost);
-    _routerUserController = TextEditingController(text: s.activeRouterUser);
-    _routerPassController = TextEditingController(text: s.activeRouterPassword);
+    _lanRouterHostController = TextEditingController(
+      text: _baseUrlFromStored(s.internalRouterHost),
+    );
+    _lanRouterUserController = TextEditingController(text: s.internalRouterUser);
+    _lanRouterPassController = TextEditingController(text: s.internalRouterPassword);
+    _wanRouterHostController = TextEditingController(
+      text: _baseUrlFromStored(s.routerHost),
+    );
+    _wanRouterUserController = TextEditingController(text: s.routerUser);
+    _wanRouterPassController = TextEditingController(text: s.routerPassword);
     _timeoutController = TextEditingController(
       text: s.requestTimeoutSeconds.toString(),
     );
@@ -106,58 +90,54 @@ class _SettingsDialogState extends State<_SettingsDialog> {
 
   @override
   void dispose() {
-    _routerHostController.dispose();
-    _routerUserController.dispose();
-    _routerPassController.dispose();
+    _lanRouterHostController.dispose();
+    _lanRouterUserController.dispose();
+    _lanRouterPassController.dispose();
+    _wanRouterHostController.dispose();
+    _wanRouterUserController.dispose();
+    _wanRouterPassController.dispose();
     _timeoutController.dispose();
     super.dispose();
   }
 
   Future<void> _saveAndClose() async {
     final parsedTimeout = int.tryParse(_timeoutController.text.trim());
-    final rawRouterHost = _routerHostController.text.trim();
+    final rawLanRouterHost = _lanRouterHostController.text.trim();
+    final rawWanRouterHost = _wanRouterHostController.text.trim();
 
     final timeoutErr =
         (parsedTimeout == null || parsedTimeout < 1 || parsedTimeout > 60)
         ? '1–60s'
         : null;
-    final routerHostErr =
-        rawRouterHost.isNotEmpty && !isValidRouterUrl(rawRouterHost)
+    final lanRouterHostErr =
+        rawLanRouterHost.isNotEmpty && !isValidRouterUrl(rawLanRouterHost)
+        ? 'Include http:// or https:// (e.g. http://192.168.1.1)'
+        : null;
+    final wanRouterHostErr =
+        rawWanRouterHost.isNotEmpty && !isValidRouterUrl(rawWanRouterHost)
         ? 'Include http:// or https:// (e.g. http://192.168.1.1)'
         : null;
 
     setState(() {
       _timeoutError = timeoutErr;
-      _routerHostError = routerHostErr;
-      if (timeoutErr != null || routerHostErr != null) {
-        _showRouterSection = true;
-      }
+      _lanRouterHostError = lanRouterHostErr;
+      _wanRouterHostError = wanRouterHostErr;
     });
 
-    if (timeoutErr != null || routerHostErr != null) {
+    if (timeoutErr != null || lanRouterHostErr != null || wanRouterHostErr != null) {
       return;
     }
 
     setState(() => _isSaving = true);
     try {
       final updated = widget.initialSettings.copyWith(
-        syncArpWithWake: _syncArpWithWake,
-        internalNetwork: _internalNetwork,
-        routerHost: _internalNetwork ? _wanRouterHost : rawRouterHost,
+        routerHost: _routerUrlWithUbus(rawWanRouterHost),
         routerUbusPath: '/ubus',
-        routerUser: _internalNetwork
-            ? _wanRouterUser
-            : _routerUserController.text.trim(),
-        routerPassword: _internalNetwork
-            ? _wanRouterPassword
-            : _routerPassController.text,
-        internalRouterHost: _internalNetwork ? rawRouterHost : _lanRouterHost,
-        internalRouterUser: _internalNetwork
-            ? _routerUserController.text.trim()
-            : _lanRouterUser,
-        internalRouterPassword: _internalNetwork
-            ? _routerPassController.text
-            : _lanRouterPassword,
+        routerUser: _wanRouterUserController.text.trim(),
+        routerPassword: _wanRouterPassController.text,
+        internalRouterHost: _routerUrlWithUbus(rawLanRouterHost),
+        internalRouterUser: _lanRouterUserController.text.trim(),
+        internalRouterPassword: _lanRouterPassController.text,
         routerInsecureTls: _routerInsecureTls,
         requestTimeoutSeconds: parsedTimeout!,
       );
@@ -172,37 +152,74 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     }
   }
 
-  void _selectNetwork(bool internal) {
-    if (_internalNetwork == internal) return;
-    if (_internalNetwork) {
-      _lanRouterHost = _routerHostController.text;
-      _lanRouterUser = _routerUserController.text;
-      _lanRouterPassword = _routerPassController.text;
-    } else {
-      _wanRouterHost = _routerHostController.text;
-      _wanRouterUser = _routerUserController.text;
-      _wanRouterPassword = _routerPassController.text;
-    }
-    setState(() {
-      _internalNetwork = internal;
-      _routerHostController.text = internal ? _lanRouterHost : _wanRouterHost;
-      _routerUserController.text = internal ? _lanRouterUser : _wanRouterUser;
-      _routerPassController.text = internal
-          ? _lanRouterPassword
-          : _wanRouterPassword;
-      _routerHostError = null;
-    });
+  String _baseUrlFromStored(String value) => value
+      .trim()
+      .replaceFirst(RegExp(r'/ubus/?$'), '')
+      .replaceFirst(RegExp(r'/$'), '');
+
+  String _routerUrlWithUbus(String value) {
+    final baseUrl = _baseUrlFromStored(value);
+    return baseUrl.isEmpty ? '' : '$baseUrl/ubus';
   }
 
-  Future<void> _setRouterSectionExpanded(bool expanded) async {
-    setState(() => _showRouterSection = expanded);
-    await widget.onRouterSectionExpandedChanged(expanded);
-  }
-
-  Future<void> _toggleSyncArpWithWake() async {
-    final enabled = !_syncArpWithWake;
-    setState(() => _syncArpWithWake = enabled);
-  }
+  Widget _routerProfileFields({
+    required TextEditingController hostController,
+    required TextEditingController userController,
+    required TextEditingController passwordController,
+    required String? hostError,
+    required VoidCallback onHostChanged,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 3,
+            child: WolInput(
+              controller: hostController,
+              label: 'Router Base URL',
+              placeholder: 'http://192.168.1.1',
+              monospace: true,
+              error: hostError,
+              onChanged: (_) => onHostChanged(),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: WolInput(
+              controller: _timeoutController,
+              label: 'Timeout (s)',
+              placeholder: '10',
+              monospace: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              error: _timeoutError,
+              onChanged: (_) {
+                if (_timeoutError != null) {
+                  setState(() => _timeoutError = null);
+                }
+              },
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 4),
+      Text(
+        'The /ubus endpoint is added automatically.',
+        style: AppTypography.sans(fontSize: 11, color: AppColors.ash500),
+      ),
+      const SizedBox(height: 10),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: WolInput(controller: userController, label: 'Username', placeholder: 'admin', monospace: true)),
+          const SizedBox(width: 12),
+          Expanded(child: WolInput(controller: passwordController, label: 'Password', placeholder: '••••••••', obscureText: true)),
+        ],
+      ),
+    ],
+  );
 
   Future<void> _checkForUpdates() async {
     setState(() => _isCheckingForUpdates = true);
@@ -230,225 +247,66 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('CONNECTION MODE', style: AppTypography.eyebrow),
-                  const SizedBox(height: 8),
+                  const Text(
+                    'ROUTER INTEGRATION',
+                    style: AppTypography.eyebrow,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Each device uses the router profile matching its LAN or WAN scope.',
+                    style: AppTypography.sans(
+                      fontSize: 12,
+                      color: AppColors.ash400,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
-                        child: _SegmentBtn(
+                        child: _ProfileSegment(
                           label: 'LAN',
-                          selected: _internalNetwork,
-                          onTap: () => _selectNetwork(true),
+                          selected: _editingLanRouter,
+                          onTap: () => setState(() => _editingLanRouter = true),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: _SegmentBtn(
+                        child: _ProfileSegment(
                           label: 'WAN',
-                          selected: !_internalNetwork,
-                          onTap: () => _selectNetwork(false),
+                          selected: !_editingLanRouter,
+                          onTap: () => setState(() => _editingLanRouter = false),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _internalNetwork
-                        ? 'Sends to each device’s saved host and port, using the local router profile.'
-                        : 'Uses each device’s saved host and port, plus the WAN router profile.',
-                    style: AppTypography.sans(
-                      fontSize: 12,
-                      color: AppColors.ash400,
-                      height: 1.4,
+                  const SizedBox(height: 12),
+                  if (_editingLanRouter)
+                    _routerProfileFields(
+                      hostController: _lanRouterHostController,
+                      userController: _lanRouterUserController,
+                      passwordController: _lanRouterPassController,
+                      hostError: _lanRouterHostError,
+                      onHostChanged: () {
+                        if (_lanRouterHostError != null) {
+                          setState(() => _lanRouterHostError = null);
+                        }
+                      },
+                    )
+                  else
+                    _routerProfileFields(
+                      hostController: _wanRouterHostController,
+                      userController: _wanRouterUserController,
+                      passwordController: _wanRouterPassController,
+                      hostError: _wanRouterHostError,
+                      onHostChanged: () {
+                        if (_wanRouterHostError != null) {
+                          setState(() => _wanRouterHostError = null);
+                        }
+                      },
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'NEW DEVICE DEFAULTS',
-                    style: AppTypography.eyebrow,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'New devices use the standard port and packet count. Adjust these per device when needed.',
-                    style: AppTypography.sans(
-                      fontSize: 12,
-                      color: AppColors.ash400,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Divider(color: AppColors.graphite800, height: 1),
-                  const SizedBox(height: 20),
-
-                  const Text(
-                    'NETWORK TROUBLESHOOTING',
-                    style: AppTypography.eyebrow,
-                  ),
-                  const SizedBox(height: 10),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _toggleSyncArpWithWake,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Sync ARP Refresh with Wake',
-                                style: AppTypography.sans(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.frost,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'On: log in to the selected router, reapply port forwarding, then send the magic packet. Off: send only the magic packet.',
-                                style: AppTypography.sans(
-                                  fontSize: 12,
-                                  color: AppColors.ash400,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        _PillSwitch(
-                          value: _syncArpWithWake,
-                          semanticsLabel: 'Sync ARP Refresh with Wake',
-                          onChanged: (val) {
-                            if (val != _syncArpWithWake) {
-                              _toggleSyncArpWithWake();
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-                  const Divider(color: AppColors.graphite800, height: 1),
                   const SizedBox(height: 16),
-
-                  // Collapsible OpenWrt Router Integration section
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => _setRouterSectionExpanded(!_showRouterSection),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.graphite950.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.graphite800),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _showRouterSection
-                                ? Icons.keyboard_arrow_up
-                                : Icons.keyboard_arrow_down,
-                            size: 18,
-                            color: AppColors.ash400,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _internalNetwork
-                                      ? 'LAN ROUTER'
-                                      : 'WAN ROUTER',
-                                  style: AppTypography.eyebrow,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Used when Sync ARP Refresh with Wake is on',
-                                  style: AppTypography.sans(
-                                    fontSize: 11,
-                                    color: AppColors.ash500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  if (_showRouterSection) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: WolInput(
-                            controller: _routerHostController,
-                            label: 'Router Base URL',
-                            placeholder: 'http://192.168.1.1/ubus',
-                            monospace: true,
-                            error: _routerHostError,
-                            onChanged: (_) {
-                              if (_routerHostError != null) {
-                                setState(() => _routerHostError = null);
-                              }
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: WolInput(
-                            controller: _timeoutController,
-                            label: 'Timeout (s)',
-                            placeholder: '10',
-                            monospace: true,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            error: _timeoutError,
-                            onChanged: (_) {
-                              if (_timeoutError != null) {
-                                setState(() => _timeoutError = null);
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: WolInput(
-                            controller: _routerUserController,
-                            label: 'Username',
-                            placeholder: 'admin',
-                            monospace: true,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: WolInput(
-                            controller: _routerPassController,
-                            label: 'Password',
-                            placeholder: '••••••••',
-                            obscureText: true,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    GestureDetector(
+                  GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => setState(
                         () => _routerInsecureTls = !_routerInsecureTls,
@@ -487,8 +345,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                  ),
                   if (widget.showUpdateChecker) ...[
                     const SizedBox(height: 20),
                     const Divider(color: AppColors.graphite800, height: 1),
@@ -614,8 +471,8 @@ class _PillSwitch extends StatelessWidget {
   }
 }
 
-class _SegmentBtn extends StatelessWidget {
-  const _SegmentBtn({
+class _ProfileSegment extends StatelessWidget {
+  const _ProfileSegment({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -626,33 +483,29 @@ class _SegmentBtn extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 38,
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.busbar500.withValues(alpha: 0.15)
-              : AppColors.graphite850,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: selected ? AppColors.busbar500 : AppColors.graphite700,
-          ),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.sans(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: selected ? AppColors.busbar400 : AppColors.ash400,
-          ),
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(8),
+    onTap: onTap,
+    child: Container(
+      height: 38,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected
+            ? AppColors.busbar500.withValues(alpha: 0.15)
+            : AppColors.graphite850,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: selected ? AppColors.busbar500 : AppColors.graphite700,
         ),
       ),
-    );
-  }
+      child: Text(
+        label,
+        style: AppTypography.sans(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: selected ? AppColors.busbar400 : AppColors.ash400,
+        ),
+      ),
+    ),
+  );
 }

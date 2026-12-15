@@ -10,6 +10,7 @@ class Device {
     this.internalPort,
     this.packetCount = 1,
     this.wakeMode = WakeMode.magic,
+    this.internalNetwork = false,
     this.createdAt,
     this.updatedAt,
     this.lastWokenAt,
@@ -35,6 +36,9 @@ class Device {
   /// Whether to send magic packet only or execute router ubus port-forwarding first.
   final WakeMode wakeMode;
 
+  /// Whether this device uses the local LAN router profile (false uses WAN).
+  final bool internalNetwork;
+
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final DateTime? lastWokenAt;
@@ -49,6 +53,7 @@ class Device {
     bool clearInternalPort = false,
     int? packetCount,
     WakeMode? wakeMode,
+    bool? internalNetwork,
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? lastWokenAt,
@@ -63,6 +68,7 @@ class Device {
       internalPort: clearInternalPort ? null : (internalPort ?? this.internalPort),
       packetCount: packetCount ?? this.packetCount,
       wakeMode: wakeMode ?? this.wakeMode,
+      internalNetwork: internalNetwork ?? this.internalNetwork,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       lastWokenAt: clearLastWokenAt ? null : (lastWokenAt ?? this.lastWokenAt),
@@ -79,6 +85,7 @@ class Device {
       if (internalPort != null) 'internalPort': internalPort,
       'packetCount': packetCount,
       'wakeMode': wakeMode.wireValue,
+      'internalNetwork': internalNetwork,
       if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
       if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
       if (lastWokenAt != null) 'lastWokenAt': lastWokenAt!.toIso8601String(),
@@ -112,6 +119,7 @@ class Device {
       internalPort: parsedInternalPort,
       packetCount: parsedCount < 1 ? 1 : parsedCount,
       wakeMode: WakeMode.fromString(json['wakeMode']?.toString()),
+      internalNetwork: json['internalNetwork'] == true,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())
           : null,
