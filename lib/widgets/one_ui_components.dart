@@ -18,38 +18,36 @@ enum OneUiNavDestination {
 /// Restrained One UI-inspired route transition: subtle slide+fade on narrow
 /// screens, calm fade on wider desktop/tablet screens.
 class OneUiPageRoute<T> extends PageRouteBuilder<T> {
-  OneUiPageRoute({
-    required WidgetBuilder builder,
-    super.settings,
-  }) : super(
-          transitionDuration: const Duration(milliseconds: 240),
-          reverseTransitionDuration: const Duration(milliseconds: 200),
-          pageBuilder: (context, _, _) => builder(context),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            if (MediaQuery.disableAnimationsOf(context)) return child;
+  OneUiPageRoute({required WidgetBuilder builder, super.settings})
+    : super(
+        transitionDuration: const Duration(milliseconds: 240),
+        reverseTransitionDuration: const Duration(milliseconds: 200),
+        pageBuilder: (context, _, _) => builder(context),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          if (MediaQuery.disableAnimationsOf(context)) return child;
 
-            final width = MediaQuery.sizeOf(context).width;
-            final curved = CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutCubic,
-              reverseCurve: Curves.easeInCubic,
-            );
+          final width = MediaQuery.sizeOf(context).width;
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
 
-            if (width >= OneUiBreakpoints.tablet) {
-              return FadeTransition(opacity: curved, child: child);
-            }
+          if (width >= OneUiBreakpoints.tablet) {
+            return FadeTransition(opacity: curved, child: child);
+          }
 
-            final offset = Tween<Offset>(
-              begin: const Offset(0.06, 0),
-              end: Offset.zero,
-            ).animate(curved);
+          final offset = Tween<Offset>(
+            begin: const Offset(0.06, 0),
+            end: Offset.zero,
+          ).animate(curved);
 
-            return FadeTransition(
-              opacity: curved,
-              child: SlideTransition(position: offset, child: child),
-            );
-          },
-        );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(position: offset, child: child),
+          );
+        },
+      );
 }
 
 /// Responsive navigation chrome hosting the three existing destinations
@@ -142,11 +140,7 @@ class _OneUiBrandMark extends StatelessWidget {
         color: colors.primary,
         borderRadius: BorderRadius.circular(13),
       ),
-      child: Icon(
-        Icons.power_settings_new,
-        size: 20,
-        color: colors.onPrimary,
-      ),
+      child: Icon(Icons.power_settings_new, size: 20, color: colors.onPrimary),
     );
 
     if (compact) return mark;
@@ -175,10 +169,7 @@ class _OneUiBrandMark extends StatelessWidget {
                 'Wake-on-LAN',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colors.textTertiary,
-                ),
+                style: TextStyle(fontSize: 12, color: colors.textTertiary),
               ),
             ],
           ),
@@ -206,9 +197,7 @@ class _OneUiSidebar extends StatelessWidget {
       width: 228,
       decoration: BoxDecoration(
         color: colors.chrome,
-        border: Border(
-          right: BorderSide(color: colors.divider),
-        ),
+        border: Border(right: BorderSide(color: colors.divider)),
       ),
       child: SafeArea(
         right: false,
@@ -231,7 +220,7 @@ class _OneUiSidebar extends StatelessWidget {
                 const SizedBox(height: 4),
               ],
               const Spacer(),
-              if (footer != null) footer!,
+              ?footer,
             ],
           ),
         ),
@@ -284,8 +273,9 @@ class _SidebarNavTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.w500,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
                         color: selected ? colors.primary : colors.textPrimary,
                       ),
                     ),
@@ -316,9 +306,7 @@ class _OneUiRail extends StatelessWidget {
       width: 82,
       decoration: BoxDecoration(
         color: colors.chrome,
-        border: Border(
-          right: BorderSide(color: colors.divider),
-        ),
+        border: Border(right: BorderSide(color: colors.divider)),
       ),
       child: SafeArea(
         right: false,
@@ -359,9 +347,7 @@ class _OneUiBottomNavBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: colors.chrome,
-        border: Border(
-          top: BorderSide(color: colors.divider),
-        ),
+        border: Border(top: BorderSide(color: colors.divider)),
       ),
       child: SafeArea(
         top: false,
@@ -425,9 +411,7 @@ class _CompactNavItem extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: selected
-                          ? colors.primarySoft
-                          : Colors.transparent,
+                      color: selected ? colors.primarySoft : Colors.transparent,
                       borderRadius: BorderRadius.circular(OneUiRadius.pill),
                     ),
                     child: Icon(
@@ -443,8 +427,7 @@ class _CompactNavItem extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight:
-                          selected ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       color: activeColor,
                     ),
                   ),
@@ -512,7 +495,7 @@ class OneUiPageHeader extends StatelessWidget {
                   leading!,
                 ],
                 const Spacer(),
-                if (trailing != null) trailing!,
+                ?trailing,
               ],
             ),
             SizedBox(height: compact ? 6 : 12),
@@ -596,8 +579,8 @@ class OneUiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.oneUi;
     final effectiveColor = color ?? colors.surface;
-    final effectiveBorder = borderColor ??
-        (colors.isDark ? colors.border : Colors.transparent);
+    final effectiveBorder =
+        borderColor ?? (colors.isDark ? colors.border : Colors.transparent);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
       side: effectiveBorder == Colors.transparent
@@ -709,10 +692,7 @@ class OneUiSectionHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: 12),
-            trailing!,
-          ],
+          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
         ],
       ),
     );
@@ -793,10 +773,7 @@ class OneUiListRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: 12),
-            trailing!,
-          ],
+          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
         ],
       ),
     );
@@ -826,7 +803,8 @@ class OneUiBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.oneUi;
     final fg = color ?? colors.primary;
-    final bg = backgroundColor ?? fg.withValues(alpha: colors.isDark ? 0.16 : 0.12);
+    final bg =
+        backgroundColor ?? fg.withValues(alpha: colors.isDark ? 0.16 : 0.12);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -844,11 +822,7 @@ class OneUiBadge extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 color: fg,
               )
-            : TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: fg,
-              ),
+            : TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
       ),
     );
   }
@@ -1075,8 +1049,7 @@ class _SegmentItem extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight:
-                          selected ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       color: selected ? colors.primary : colors.textSecondary,
                     ),
                   ),
@@ -1111,9 +1084,7 @@ class OneUiBottomActionBar extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         color: colors.chrome,
-        border: Border(
-          top: BorderSide(color: colors.divider),
-        ),
+        border: Border(top: BorderSide(color: colors.divider)),
       ),
       child: SafeArea(
         top: false,

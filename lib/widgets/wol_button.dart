@@ -44,64 +44,60 @@ class _WolButtonState extends State<WolButton> {
 
     final (bg, hoverBg, fg, border) = switch (widget.variant) {
       WolButtonVariant.primary => (
-          colors.primary,
-          colors.isDark ? const Color(0xFF569FFF) : const Color(0xFF0070E0),
-          colors.onPrimary,
-          null,
-        ),
+        colors.primary,
+        colors.isDark ? const Color(0xFF569FFF) : const Color(0xFF0070E0),
+        colors.onPrimary,
+        null,
+      ),
       WolButtonVariant.secondary => (
-          colors.surfaceVariant,
-          colors.isDark ? const Color(0xFF2E2E35) : const Color(0xFFDFE2E8),
-          colors.textPrimary,
-          null,
-        ),
+        colors.surfaceVariant,
+        colors.isDark ? const Color(0xFF2E2E35) : const Color(0xFFDFE2E8),
+        colors.textPrimary,
+        null,
+      ),
       WolButtonVariant.destructive => (
-          colors.danger,
-          colors.isDark ? const Color(0xFFFF7274) : const Color(0xFFC42B2E),
-          Colors.white,
-          null,
-        ),
+        colors.danger,
+        colors.isDark ? const Color(0xFFFF7274) : const Color(0xFFC42B2E),
+        Colors.white,
+        null,
+      ),
       WolButtonVariant.ghost => (
-          Colors.transparent,
-          colors.surfaceVariant.withValues(alpha: 0.75),
-          colors.textSecondary,
-          null,
-        ),
+        Colors.transparent,
+        colors.surfaceVariant.withValues(alpha: 0.75),
+        colors.textSecondary,
+        null,
+      ),
     };
 
     final (height, width, padding, fontSize) = switch (widget.size) {
       WolButtonSize.normal => (
-          44.0,
-          null,
-          const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          14.0,
-        ),
+        44.0,
+        null,
+        const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        14.0,
+      ),
       WolButtonSize.sm => (
-          36.0,
-          null,
-          const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          13.0,
-        ),
+        36.0,
+        null,
+        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        13.0,
+      ),
       WolButtonSize.lg => (
-          52.0,
-          null,
-          const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
-          15.0,
-        ),
-      WolButtonSize.icon => (
-          44.0,
-          44.0,
-          EdgeInsets.zero,
-          14.0,
-        ),
+        52.0,
+        null,
+        const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+        15.0,
+      ),
+      WolButtonSize.icon => (44.0, 44.0, EdgeInsets.zero, 14.0),
     };
 
     final effectiveBg = _hovered && !isDisabled ? hoverBg : bg;
     final effectiveFg =
         widget.variant == WolButtonVariant.ghost && _hovered && !isDisabled
-            ? colors.textPrimary
-            : fg;
-    final fontWeight = widget.variant == WolButtonVariant.primary ||
+        ? colors.textPrimary
+        : fg;
+    final fontWeight =
+        widget.variant == WolButtonVariant.primary ||
             widget.variant == WolButtonVariant.destructive
         ? FontWeight.w600
         : FontWeight.w500;
@@ -139,8 +135,9 @@ class _WolButtonState extends State<WolButton> {
                   child: IconTheme.merge(
                     data: IconThemeData(color: effectiveFg, size: 18),
                     child: Row(
-                      mainAxisSize:
-                          widget.expand ? MainAxisSize.max : MainAxisSize.min,
+                      mainAxisSize: widget.expand
+                          ? MainAxisSize.max
+                          : MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         if (widget.isLoading) ...[

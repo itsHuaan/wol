@@ -20,10 +20,10 @@ class WolApp extends StatefulWidget {
     SettingsRepository? settingsRepository,
     WolService? wolService,
     NetworkDiscoveryService? discoveryService,
-  })  : deviceRepository = deviceRepository ?? DeviceRepository(),
-        settingsRepository = settingsRepository ?? SettingsRepository(),
-        wolService = wolService ?? WolService(),
-        discoveryService = discoveryService ?? NetworkDiscoveryService();
+  }) : deviceRepository = deviceRepository ?? DeviceRepository(),
+       settingsRepository = settingsRepository ?? SettingsRepository(),
+       wolService = wolService ?? WolService(),
+       discoveryService = discoveryService ?? NetworkDiscoveryService();
 
   final DeviceRepository deviceRepository;
   final SettingsRepository settingsRepository;
@@ -48,7 +48,9 @@ class _WolAppState extends State<WolApp> {
     return MaterialApp(
       title: 'WOL',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.system,
       builder: (context, child) {
         return ToastOverlay(
           controller: _toastController,

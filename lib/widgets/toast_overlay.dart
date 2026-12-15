@@ -87,55 +87,61 @@ class ToastOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        child,
-        ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) {
-            final toasts = controller.toasts;
-            if (toasts.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < OneUiBreakpoints.tablet;
+        final bottomOffset =
+            isNarrow &&
+                constraints.maxHeight >= OneUiBreakpoints.ultraShortWindow
+            ? 88.0
+            : 18.0;
 
-            final size = MediaQuery.sizeOf(context);
-            final isNarrow = size.width < OneUiBreakpoints.tablet;
-            final bottomOffset =
-                isNarrow && size.height >= OneUiBreakpoints.ultraShortWindow
-                    ? 84.0
-                    : 18.0;
+        return Stack(
+          children: [
+            child,
+            ListenableBuilder(
+              listenable: controller,
+              builder: (context, _) {
+                final toasts = controller.toasts;
+                if (toasts.isEmpty) return const SizedBox.shrink();
 
-            return Positioned(
-              left: 16,
-              right: 16,
-              bottom: bottomOffset,
-              child: SafeArea(
-                child: Align(
-                  alignment:
-                      isNarrow ? Alignment.bottomCenter : Alignment.bottomRight,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 400),
-                    child: Column(
-                      crossAxisAlignment: isNarrow
-                          ? CrossAxisAlignment.center
-                          : CrossAxisAlignment.end,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final toast in toasts) ...[
-                          _ToastCard(
-                            key: ValueKey(toast.id),
-                            toast: toast,
-                            onDismiss: () => controller.dismiss(toast.id),
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                      ],
+                return Positioned(
+                  left: isNarrow ? 16 : null,
+                  right: 16,
+                  top: isNarrow ? null : 16,
+                  bottom: isNarrow ? bottomOffset : null,
+                  child: SafeArea(
+                    child: Align(
+                      alignment: isNarrow
+                          ? Alignment.bottomCenter
+                          : Alignment.topRight,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 380),
+                        child: Column(
+                          crossAxisAlignment: isNarrow
+                              ? CrossAxisAlignment.center
+                              : CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final toast in toasts) ...[
+                              _ToastCard(
+                                key: ValueKey(toast.id),
+                                toast: toast,
+                                onDismiss: () => controller.dismiss(toast.id),
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            );
-          },
-        ),
-      ],
+                );
+              },
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -78,8 +78,8 @@ class _WolInputState extends State<WolInput> {
     final borderColor = hasError
         ? colors.danger
         : _hasFocus
-            ? colors.primary
-            : Colors.transparent;
+        ? colors.primary
+        : Colors.transparent;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,10 +140,7 @@ class _WolInputState extends State<WolInput> {
                           fontSize: 14,
                           color: colors.textPrimary,
                         )
-                      : TextStyle(
-                          fontSize: 15,
-                          color: colors.textPrimary,
-                        ),
+                      : TextStyle(fontSize: 15, color: colors.textPrimary),
                   decoration: InputDecoration(
                     isDense: true,
                     counterText: '',
@@ -158,10 +155,7 @@ class _WolInputState extends State<WolInput> {
                             fontSize: 14,
                             color: colors.textTertiary,
                           )
-                        : TextStyle(
-                            fontSize: 14,
-                            color: colors.textTertiary,
-                          ),
+                        : TextStyle(fontSize: 14, color: colors.textTertiary),
                   ),
                 ),
               ),

@@ -234,7 +234,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sync ARP Refresh with Wake'));
     await tester.pump();
-    await tester.tap(find.text('Save Settings'));
+    await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
     expect(find.text('Refresh ARP cache'), findsNothing);

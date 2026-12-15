@@ -111,7 +111,8 @@ class OneUiColors extends ThemeExtension<OneUiColors> {
   final Color switchTrackOff;
   final Color switchThumb;
 
-  bool get isDark => ThemeData.estimateBrightnessForColor(canvas) == Brightness.dark;
+  bool get isDark =>
+      ThemeData.estimateBrightnessForColor(canvas) == Brightness.dark;
 
   static const OneUiColors light = OneUiColors(
     canvas: Color(0xFFF2F3F7),
@@ -165,21 +166,15 @@ class OneUiColors extends ThemeExtension<OneUiColors> {
 
   List<BoxShadow> get cardShadow => isDark
       ? const []
-      : [
-          BoxShadow(
-            color: shadow,
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ];
+      : [BoxShadow(color: shadow, blurRadius: 18, offset: const Offset(0, 6))];
 
   List<BoxShadow> get floatingShadow => [
-        BoxShadow(
-          color: isDark ? const Color(0x88000000) : const Color(0x22000000),
-          blurRadius: 24,
-          offset: const Offset(0, 10),
-        ),
-      ];
+    BoxShadow(
+      color: isDark ? const Color(0x88000000) : const Color(0x22000000),
+      blurRadius: 24,
+      offset: const Offset(0, 10),
+    ),
+  ];
 
   @override
   OneUiColors copyWith({

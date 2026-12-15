@@ -1,13 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/device.dart';
 import '../theme/app_theme.dart';
+import '../utils/time_utils.dart';
+import 'one_ui_components.dart';
 
 enum _WakeStatus { standby, transmitting, sent }
 
-/// Focused mobile wake screen based on the docs client's radial transmitter.
+/// One UI focused mobile wake view keeping target selection and the primary
+/// power trigger comfortably in thumb reach.
 class MobileWakeView extends StatefulWidget {
   const MobileWakeView({
     super.key,
@@ -15,12 +19,14 @@ class MobileWakeView extends StatefulWidget {
     required this.onWake,
     required this.onEdit,
     required this.onDelete,
+    this.onCopyMac,
   });
 
   final List<Device> devices;
   final Future<bool> Function(Device device) onWake;
   final ValueChanged<Device> onEdit;
   final ValueChanged<Device> onDelete;
+  final VoidCallback? onCopyMac;
 
   @override
   State<MobileWakeView> createState() => _MobileWakeViewState();
@@ -96,35 +102,39 @@ class _MobileWakeViewState extends State<MobileWakeView>
     });
   }
 
-  Widget _deviceDropdownEntry(Device item, {required bool selected}) {
+  Future<void> _copySelectedMac(Device device) async {
+    await Clipboard.setData(ClipboardData(text: device.macAddress));
+    widget.onCopyMac?.call();
+  }
+
+  Widget _deviceDropdownEntry(
+    BuildContext context,
+    Device item, {
+    required bool selected,
+  }) {
+    final colors = context.oneUi;
     final host = item.host.trim().isEmpty
         ? '255.255.255.255'
         : item.host.trim();
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          SizedBox(
-            width: 17,
-            child: Center(
-              child: selected
-                  ? Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: AppColors.busbar400,
-                        shape: BoxShape.circle,
-                      ),
-                    )
-                  : const Icon(
-                      Icons.computer_outlined,
-                      size: 17,
-                      color: AppColors.ash400,
-                    ),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: selected ? colors.primarySoft : colors.surfaceVariant,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(
+              Icons.computer_rounded,
+              size: 18,
+              color: selected ? colors.primary : colors.textSecondary,
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -134,10 +144,10 @@ class _MobileWakeViewState extends State<MobileWakeView>
                   item.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.sans(
-                    fontSize: 13,
+                  style: TextStyle(
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.frost,
+                    color: colors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -146,8 +156,8 @@ class _MobileWakeViewState extends State<MobileWakeView>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.mono(
-                    fontSize: 10,
-                    color: AppColors.ash400,
+                    fontSize: 11,
+                    color: colors.textSecondary,
                   ),
                 ),
                 Text(
@@ -155,8 +165,8 @@ class _MobileWakeViewState extends State<MobileWakeView>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.mono(
-                    fontSize: 9,
-                    color: AppColors.ash500,
+                    fontSize: 10.5,
+                    color: colors.textTertiary,
                   ),
                 ),
               ],
@@ -169,14 +179,15 @@ class _MobileWakeViewState extends State<MobileWakeView>
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.oneUi;
     final device = _selectedDevice;
     if (device == null) {
       return SizedBox(
-        height: 300,
+        height: 280,
         child: Center(
           child: Text(
             'No devices available to wake',
-            style: AppTypography.mono(fontSize: 13, color: AppColors.ash500),
+            style: TextStyle(fontSize: 14, color: colors.textTertiary),
           ),
         ),
       );
@@ -184,257 +195,325 @@ class _MobileWakeViewState extends State<MobileWakeView>
 
     final isTransmitting = _status == _WakeStatus.transmitting;
     final isSent = _status == _WakeStatus.sent;
+    final lastWakeLabel = device.lastWokenAt != null
+        ? formatFriendlyTimestamp(context, device.lastWokenAt!)
+        : 'Not sent yet';
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableHeight = constraints.maxHeight.isFinite
             ? constraints.maxHeight
             : MediaQuery.sizeOf(context).height;
-        final isShortWindow = availableHeight < 400;
+        final isShortWindow = availableHeight < 340;
+        final needsScroll = availableHeight < 270;
         final wakeButtonSize = isShortWindow
             ? 64.0
-            : (availableHeight * 0.22).clamp(132.0, 176.0);
+            : (availableHeight * 0.24).clamp(124.0, 174.0);
         final dropdownWidth = constraints.maxWidth > 360
             ? 360.0
             : constraints.maxWidth;
-        return Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text('TARGET DEVICE', style: AppTypography.eyebrow),
-                ),
-                IconButton(
-                  tooltip: 'Edit device',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => widget.onEdit(device),
-                  icon: const Icon(
-                    Icons.edit_outlined,
-                    size: 17,
-                    color: AppColors.ash400,
+
+        final accent = isTransmitting || isSent
+            ? colors.success
+            : colors.primary;
+
+        final targetCard = OneUiCard(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            isShortWindow ? 8 : 14,
+            10,
+            isShortWindow ? 10 : 14,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'TARGET DEVICE',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.6,
+                        color: colors.textTertiary,
+                      ),
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Delete device',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => widget.onDelete(device),
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    size: 18,
-                    color: AppColors.ash400,
+                  if (widget.onCopyMac != null)
+                    IconButton(
+                      tooltip: 'Copy MAC address',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _copySelectedMac(device),
+                      icon: Icon(
+                        Icons.copy_rounded,
+                        size: 18,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: 'Edit device',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => widget.onEdit(device),
+                    icon: Icon(
+                      Icons.edit_outlined,
+                      size: 19,
+                      color: colors.textSecondary,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: AppColors.graphite900.withValues(alpha: 0.8),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.graphite700),
+                  IconButton(
+                    tooltip: 'Delete device',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => widget.onDelete(device),
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 20,
+                      color: colors.danger,
+                    ),
+                  ),
+                ],
               ),
-              child: PopupMenuButton<String>(
-                enabled: !isTransmitting,
-                position: PopupMenuPosition.under,
-                offset: const Offset(0, 8),
-                constraints: BoxConstraints(
-                  minWidth: dropdownWidth,
-                  maxWidth: dropdownWidth,
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: colors.surfaceVariant.withValues(
+                    alpha: colors.isDark ? 0.72 : 0.78,
+                  ),
+                  borderRadius: BorderRadius.circular(OneUiRadius.input),
                 ),
-                color: AppColors.graphite850,
-                elevation: 12,
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: AppColors.graphite700),
-                ),
-                onSelected: (id) {
-                  setState(() {
-                    _selectedDeviceId = id;
-                    _status = _WakeStatus.standby;
-                    _resetTimer?.cancel();
-                  });
-                },
-                itemBuilder: (context) => [
-                  for (final item in widget.devices)
-                    PopupMenuItem<String>(
-                      value: item.id,
-                      height: 68,
-                      child: _deviceDropdownEntry(
+                child: DropdownButton<String>(
+                  value: device.id,
+                  isExpanded: true,
+                  itemHeight: null,
+                  menuWidth: dropdownWidth,
+                  menuMaxHeight: MediaQuery.sizeOf(context).height * 0.6,
+                  borderRadius: BorderRadius.circular(20),
+                  elevation: 10,
+                  underline: const SizedBox.shrink(),
+                  dropdownColor: colors.surfaceElevated,
+                  iconEnabledColor: colors.textSecondary,
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                  alignment: AlignmentDirectional.centerStart,
+                  style: TextStyle(fontSize: 14, color: colors.textPrimary),
+                  selectedItemBuilder: (context) => [
+                    for (final item in widget.devices)
+                      _deviceDropdownEntry(
+                        context,
                         item,
                         selected: item.id == device.id,
                       ),
-                    ),
-                ],
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _deviceDropdownEntry(device, selected: true),
-                    ),
-                    const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.ash500,
-                    ),
                   ],
+                  items: [
+                    for (final item in widget.devices)
+                      DropdownMenuItem<String>(
+                        value: item.id,
+                        child: _deviceDropdownEntry(
+                          context,
+                          item,
+                          selected: item.id == device.id,
+                        ),
+                      ),
+                  ],
+                  onChanged: isTransmitting
+                      ? null
+                      : (id) {
+                          if (id == null) return;
+                          setState(() {
+                            _selectedDeviceId = id;
+                            _status = _WakeStatus.standby;
+                            _resetTimer?.cancel();
+                          });
+                        },
                 ),
               ),
-            ),
-            Expanded(
-              child: Center(
-                child: SizedBox(
-                  width: wakeButtonSize + (isShortWindow ? 24 : 56),
-                  height: wakeButtonSize + (isShortWindow ? 24 : 56),
-                  child: AnimatedBuilder(
-                    animation: _pulseController,
-                    builder: (context, _) {
-                      final pulse = isTransmitting
-                          ? _pulseController.value
-                          : 0.0;
-                      return Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          if (isTransmitting)
-                            for (var ring = 0; ring < 2; ring++)
-                              Container(
-                                width:
-                                    wakeButtonSize +
-                                    8 +
-                                    (ring * 20) +
-                                    (pulse * 16),
-                                height:
-                                    wakeButtonSize +
-                                    8 +
-                                    (ring * 20) +
-                                    (pulse * 16),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: AppColors.phosphor.withValues(
-                                      alpha:
-                                          (0.22 - (ring * 0.07)) * (1 - pulse),
-                                    ),
-                                    width: 2,
-                                  ),
+              if (!isShortWindow) ...[
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      OneUiBadge(label: device.internalNetwork ? 'LAN' : 'WAN'),
+                      Text(
+                        'Last wake: $lastWakeLabel',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+
+        final powerRing = SizedBox(
+          width: wakeButtonSize + (isShortWindow ? 24 : 52),
+          height: wakeButtonSize + (isShortWindow ? 24 : 52),
+          child: AnimatedBuilder(
+            animation: _pulseController,
+            builder: (context, _) {
+              final pulse = isTransmitting ? _pulseController.value : 0.0;
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (isTransmitting)
+                    for (var ring = 0; ring < 2; ring++)
+                      Container(
+                        width: wakeButtonSize + 8 + (ring * 18) + (pulse * 16),
+                        height: wakeButtonSize + 8 + (ring * 18) + (pulse * 16),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: colors.success.withValues(
+                              alpha: (0.32 - (ring * 0.1)) * (1 - pulse),
+                            ),
+                            width: 2.5,
+                          ),
+                        ),
+                      ),
+                  Semantics(
+                    button: true,
+                    label: 'Wake ${device.name}',
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: isTransmitting || isSent
+                            ? null
+                            : _wakeSelectedDevice,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 260),
+                          width: wakeButtonSize,
+                          height: wakeButtonSize,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: colors.surface,
+                            border: Border.all(
+                              color: isTransmitting || isSent
+                                  ? colors.success
+                                  : colors.primary.withValues(alpha: 0.45),
+                              width: 4,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: accent.withValues(
+                                  alpha: isTransmitting || isSent ? 0.28 : 0.12,
                                 ),
+                                blurRadius: isTransmitting || isSent ? 32 : 20,
+                                offset: const Offset(0, 6),
                               ),
-                          GestureDetector(
-                            onTap: isTransmitting || isSent
-                                ? null
-                                : _wakeSelectedDevice,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 300),
-                              width: wakeButtonSize,
-                              height: wakeButtonSize,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    AppColors.graphite800,
-                                    AppColors.graphite900,
-                                  ],
-                                ),
-                                border: Border.all(
-                                  color: isTransmitting || isSent
-                                      ? AppColors.phosphor
-                                      : AppColors.graphite700,
-                                  width: 4,
-                                ),
-                                boxShadow: isTransmitting || isSent
-                                    ? [
-                                        BoxShadow(
-                                          color: AppColors.phosphor.withValues(
-                                            alpha: 0.25,
-                                          ),
-                                          blurRadius: 36,
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Container(
-                                margin: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      AppColors.graphite850,
-                                      AppColors.graphite950,
-                                    ],
-                                  ),
-                                  border: Border.all(
-                                    color: AppColors.graphite700.withValues(
-                                      alpha: 0.5,
-                                    ),
-                                  ),
-                                ),
-                                child: Icon(
-                                  Icons.power_settings_new,
-                                  size: wakeButtonSize * 0.36,
-                                  color: isTransmitting || isSent
-                                      ? AppColors.phosphor
-                                      : AppColors.ash500,
-                                ),
-                              ),
+                            ],
+                          ),
+                          child: Container(
+                            margin: EdgeInsets.all(isShortWindow ? 6 : 10),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isTransmitting || isSent
+                                  ? colors.successSoft
+                                  : colors.primarySoft,
+                            ),
+                            child: Icon(
+                              isSent
+                                  ? Icons.check_rounded
+                                  : Icons.power_settings_new,
+                              size: wakeButtonSize * 0.36,
+                              color: accent,
                             ),
                           ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              decoration: BoxDecoration(
-                color: (isSent ? AppColors.phosphor : AppColors.graphite800)
-                    .withValues(alpha: isSent ? 0.1 : 0.55),
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(
-                  color: isSent
-                      ? AppColors.phosphor.withValues(alpha: 0.5)
-                      : AppColors.graphite700,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: isTransmitting
-                          ? AppColors.busbar500
-                          : isSent
-                          ? AppColors.phosphor
-                          : AppColors.graphite600,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    isTransmitting
-                        ? 'TRANSMITTING'
-                        : isSent
-                        ? 'PACKET SENT'
-                        : 'STANDBY',
-                    style: AppTypography.mono(
-                      fontSize: 11,
-                      color: isSent
-                          ? AppColors.phosphor
-                          : isTransmitting
-                          ? AppColors.busbar400
-                          : AppColors.ash400,
-                      letterSpacing: 1.1,
+                        ),
+                      ),
                     ),
                   ),
                 ],
+              );
+            },
+          ),
+        );
+
+        final statusPill = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: isSent
+                ? colors.successSoft
+                : isTransmitting
+                ? colors.primarySoft
+                : colors.surface,
+            borderRadius: BorderRadius.circular(OneUiRadius.pill),
+            border: colors.isDark
+                ? Border.all(
+                    color: isSent
+                        ? colors.success.withValues(alpha: 0.45)
+                        : colors.border,
+                  )
+                : null,
+            boxShadow: colors.cardShadow,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: isTransmitting
+                      ? colors.primary
+                      : isSent
+                      ? colors.success
+                      : colors.textTertiary,
+                  shape: BoxShape.circle,
+                ),
               ),
+              const SizedBox(width: 8),
+              Text(
+                isTransmitting
+                    ? 'TRANSMITTING'
+                    : isSent
+                    ? 'PACKET SENT'
+                    : 'STANDBY',
+                style: AppTypography.mono(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: isSent
+                      ? colors.success
+                      : isTransmitting
+                      ? colors.primary
+                      : colors.textSecondary,
+                  letterSpacing: 1.0,
+                ),
+              ),
+            ],
+          ),
+        );
+
+        if (needsScroll) {
+          return SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                targetCard,
+                const SizedBox(height: 12),
+                powerRing,
+                const SizedBox(height: 10),
+                statusPill,
+              ],
             ),
+          );
+        }
+
+        return Column(
+          children: [
+            targetCard,
+            Expanded(child: Center(child: powerRing)),
+            statusPill,
           ],
         );
       },

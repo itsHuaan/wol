@@ -55,8 +55,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         await widget.updateService.openInstallPermissionSettings();
         if (mounted) {
           setState(() {
-            _status =
-                'Allow installs from WOL in Android settings, then tap Install update again.';
+            _status = 'Allow installs from WOL in Android settings, then tap Install update again.';
           });
         }
         return;
@@ -80,8 +79,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         await widget.updateService.openInstallPermissionSettings();
         if (mounted) {
           setState(() {
-            _status =
-                'Allow installs from WOL in Android settings, then tap Install update again.';
+            _status = 'Allow installs from WOL in Android settings, then tap Install update again.';
           });
         }
         return;
@@ -224,8 +222,9 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
             children: [
               WolButton(
                 variant: WolButtonVariant.secondary,
-                onPressed:
-                    _isWorking ? null : () => Navigator.of(context).pop(),
+                onPressed: _isWorking
+                    ? null
+                    : () => Navigator.of(context).pop(),
                 child: const Text('Later'),
               ),
               WolButton(

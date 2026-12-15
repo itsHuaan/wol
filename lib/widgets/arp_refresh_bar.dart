@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import '../utils/time_utils.dart';
+import 'one_ui_components.dart';
 import 'wol_button.dart';
 
-/// Footer action for refreshing the local ARP cache.
+/// Rounded One UI utility bar for refreshing the local ARP cache.
 class ArpRefreshBar extends StatefulWidget {
   const ArpRefreshBar({
     super.key,
@@ -36,6 +37,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.oneUi;
     final lastRefreshLabel = widget.lastRefreshedAt == null
         ? null
         : 'Last refreshed: ${formatFriendlyTimestamp(context, widget.lastRefreshedAt!)}';
@@ -49,51 +51,77 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
       child: Text(_isRefreshing ? 'Refreshing...' : 'Refresh ARP'),
     );
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.graphite900.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.graphite800),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return OneUiCard(
+      radius: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final textContent = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Refresh ARP cache',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Update the local address cache to help wake devices on your network.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colors.textSecondary,
+                  height: 1.35,
+                ),
+              ),
+              if (lastRefreshLabel != null) ...[
+                const SizedBox(height: 3),
+                Text(
+                  lastRefreshLabel,
+                  style: TextStyle(fontSize: 11.5, color: colors.textTertiary),
+                ),
+              ],
+            ],
+          );
+
+          if (constraints.maxWidth < 360) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'Refresh ARP cache',
-                  style: AppTypography.sans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.frost,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Update the local address cache to help wake devices on your network.',
-                  style: AppTypography.sans(
-                    fontSize: 11,
-                    color: AppColors.ash500,
-                  ),
-                ),
-                if (lastRefreshLabel != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    lastRefreshLabel,
-                    style: AppTypography.sans(fontSize: 11, color: AppColors.ash500),
-                  ),
-                ],
+                textContent,
+                const SizedBox(height: 12),
+                Align(alignment: Alignment.centerRight, child: actionButton),
               ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          const SizedBox(width: 12),
-          actionButton,
-        ],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: colors.primarySoft,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  Icons.sync_rounded,
+                  size: 19,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(child: textContent),
+              const SizedBox(width: 14),
+              actionButton,
+            ],
+          );
+        },
       ),
     );
   }

@@ -7,10 +7,11 @@ import '../models/device.dart';
 import '../theme/app_theme.dart';
 import '../utils/network_validators.dart';
 import '../utils/time_utils.dart';
+import 'one_ui_components.dart';
 
 enum _CardWakeStatus { idle, sending, sent }
 
-/// Responsive device control card used across both mobile and desktop layouts.
+/// Samsung One UI-inspired device control card for tablet and desktop grids.
 class DeviceCard extends StatefulWidget {
   const DeviceCard({
     super.key,
@@ -92,12 +93,14 @@ class _DeviceCardState extends State<DeviceCard> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.oneUi;
     final hostText = widget.device.host.trim().isNotEmpty
         ? widget.device.host.trim()
         : '255.255.255.255';
     final targetPort = widget.device.port;
     final targetLabel = '$hostText:$targetPort';
-    final targetSummary = '${widget.device.internalNetwork ? 'LAN' : 'WAN'} · ${_describeTargetSummary(hostText, targetPort)}';
+    final scopeLabel = widget.device.internalNetwork ? 'LAN' : 'WAN';
+    final targetSummary = _describeTargetSummary(hostText, targetPort);
 
     final lastWakeText = widget.device.lastWokenAt != null
         ? formatFriendlyTimestamp(context, widget.device.lastWokenAt!)
@@ -105,65 +108,50 @@ class _DeviceCardState extends State<DeviceCard> {
 
     final isSending = _wakeStatus == _CardWakeStatus.sending;
     final isSent = _wakeStatus == _CardWakeStatus.sent;
-    final hasExtraBadges = widget.device.packetCount > 1 ||
+    final hasExtraBadges =
+        widget.device.packetCount > 1 ||
         (widget.device.internalPort != null &&
             widget.device.internalPort != widget.device.port);
+
+    final cardBorderColor = isSent
+        ? colors.success.withValues(alpha: 0.65)
+        : _isCardHovered
+        ? colors.primary.withValues(alpha: 0.45)
+        : (colors.isDark ? colors.border : Colors.transparent);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isCardHovered = true),
       onExit: (_) => setState(() => _isCardHovered = false),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: _isCardHovered
-              ? AppColors.graphite900
-              : AppColors.graphite900.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSent
-                ? AppColors.phosphor.withValues(alpha: 0.45)
-                : _isCardHovered
-                    ? AppColors.graphite700
-                    : AppColors.graphite800,
-          ),
-          boxShadow: _isCardHovered
-              ? [
-                  BoxShadow(
-                    color: AppColors.graphite950.withValues(alpha: 0.55),
-                    blurRadius: 16,
-                    offset: const Offset(0, 8),
-                  ),
-                ]
-              : null,
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(OneUiRadius.card),
+          border: cardBorderColor == Colors.transparent
+              ? null
+              : Border.all(color: cardBorderColor),
+          boxShadow: _isCardHovered ? colors.floatingShadow : colors.cardShadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Header row: device badge, name, target summary, accessible menu
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
-                  width: 38,
-                  height: 38,
+                  width: 42,
+                  height: 42,
                   decoration: BoxDecoration(
-                    color: isSent
-                        ? AppColors.phosphor.withValues(alpha: 0.14)
-                        : AppColors.graphite850,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(
-                      color: isSent
-                          ? AppColors.phosphor.withValues(alpha: 0.45)
-                          : AppColors.graphite700,
-                    ),
+                    color: isSent ? colors.successSoft : colors.primarySoft,
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(
-                    Icons.computer_outlined,
-                    size: 18,
-                    color: isSent ? AppColors.phosphor : AppColors.busbar400,
+                    Icons.computer_rounded,
+                    size: 21,
+                    color: isSent ? colors.success : colors.primary,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -175,21 +163,21 @@ class _DeviceCardState extends State<DeviceCard> {
                         widget.device.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.sans(
-                          fontSize: 16,
+                        style: TextStyle(
+                          fontSize: 16.5,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.frost,
+                          color: colors.textPrimary,
                           height: 1.25,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 3),
                       Text(
                         targetSummary,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.sans(
-                          fontSize: 12,
-                          color: AppColors.ash400,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: colors.textSecondary,
                         ),
                       ),
                     ],
@@ -198,13 +186,10 @@ class _DeviceCardState extends State<DeviceCard> {
                 const SizedBox(width: 4),
                 PopupMenuButton<String>(
                   tooltip: 'Device options',
-                  color: AppColors.graphite850,
-                  elevation: 8,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 160, maxWidth: 220),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: const BorderSide(color: AppColors.graphite700),
+                  constraints: const BoxConstraints(
+                    minWidth: 168,
+                    maxWidth: 220,
                   ),
                   onSelected: (value) {
                     if (value == 'edit') {
@@ -218,13 +203,13 @@ class _DeviceCardState extends State<DeviceCard> {
                   itemBuilder: (context) => [
                     PopupMenuItem<String>(
                       value: 'edit',
-                      height: 40,
+                      height: 44,
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.edit_outlined,
-                            size: 16,
-                            color: AppColors.ash300,
+                            size: 18,
+                            color: colors.textSecondary,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -232,9 +217,10 @@ class _DeviceCardState extends State<DeviceCard> {
                               'Edit device',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTypography.sans(
+                              style: TextStyle(
                                 fontSize: 14,
-                                color: AppColors.frost,
+                                fontWeight: FontWeight.w500,
+                                color: colors.textPrimary,
                               ),
                             ),
                           ),
@@ -243,13 +229,13 @@ class _DeviceCardState extends State<DeviceCard> {
                     ),
                     PopupMenuItem<String>(
                       value: 'copy',
-                      height: 40,
+                      height: 44,
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.copy,
-                            size: 16,
-                            color: AppColors.ash300,
+                          Icon(
+                            Icons.copy_rounded,
+                            size: 18,
+                            color: colors.textSecondary,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -257,9 +243,10 @@ class _DeviceCardState extends State<DeviceCard> {
                               'Copy MAC',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTypography.sans(
+                              style: TextStyle(
                                 fontSize: 14,
-                                color: AppColors.frost,
+                                fontWeight: FontWeight.w500,
+                                color: colors.textPrimary,
                               ),
                             ),
                           ),
@@ -268,13 +255,13 @@ class _DeviceCardState extends State<DeviceCard> {
                     ),
                     PopupMenuItem<String>(
                       value: 'delete',
-                      height: 40,
+                      height: 44,
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.delete_outline,
-                            size: 16,
-                            color: AppColors.alarm400,
+                          Icon(
+                            Icons.delete_outline_rounded,
+                            size: 18,
+                            color: colors.danger,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -282,9 +269,10 @@ class _DeviceCardState extends State<DeviceCard> {
                               'Delete',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTypography.sans(
+                              style: TextStyle(
                                 fontSize: 14,
-                                color: AppColors.alarm400,
+                                fontWeight: FontWeight.w500,
+                                color: colors.danger,
                               ),
                             ),
                           ),
@@ -292,14 +280,14 @@ class _DeviceCardState extends State<DeviceCard> {
                       ),
                     ),
                   ],
-                  child: const SizedBox(
-                    width: 40,
-                    height: 40,
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
                     child: Center(
                       child: Icon(
-                        Icons.more_vert,
-                        size: 18,
-                        color: AppColors.ash400,
+                        Icons.more_vert_rounded,
+                        size: 20,
+                        color: colors.textSecondary,
                       ),
                     ),
                   ),
@@ -307,37 +295,41 @@ class _DeviceCardState extends State<DeviceCard> {
               ],
             ),
 
-            if (hasExtraBadges) ...[
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  if (widget.device.packetCount > 1)
-                    _InfoBadge(
-                      label: '${widget.device.packetCount}x packets',
-                      color: AppColors.ash300,
-                    ),
-                  if (widget.device.internalPort != null &&
-                      widget.device.internalPort != widget.device.port)
-                    _InfoBadge(
-                      label: 'LAN :${widget.device.internalPort}',
-                      color: AppColors.ash400,
-                    ),
-                ],
-              ),
-            ],
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                OneUiBadge(label: scopeLabel),
+                if (hasExtraBadges && widget.device.packetCount > 1)
+                  OneUiBadge(
+                    label: '${widget.device.packetCount}x packets',
+                    color: colors.textSecondary,
+                    backgroundColor: colors.surfaceVariant,
+                    monospace: true,
+                  ),
+                if (hasExtraBadges &&
+                    widget.device.internalPort != null &&
+                    widget.device.internalPort != widget.device.port)
+                  OneUiBadge(
+                    label: 'LAN :${widget.device.internalPort}',
+                    color: colors.textSecondary,
+                    backgroundColor: colors.surfaceVariant,
+                    monospace: true,
+                  ),
+              ],
+            ),
 
             const SizedBox(height: 12),
 
-            // Details container
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: AppColors.graphite950.withValues(alpha: 0.65),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.graphite800),
+                color: colors.surfaceVariant.withValues(
+                  alpha: colors.isDark ? 0.65 : 0.72,
+                ),
+                borderRadius: BorderRadius.circular(OneUiRadius.input),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,20 +341,21 @@ class _DeviceCardState extends State<DeviceCard> {
                       cursor: SystemMouseCursors.click,
                       onEnter: (_) => setState(() => _isCopyHovered = true),
                       onExit: (_) => setState(() => _isCopyHovered = false),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
                         onTap: _handleCopyMac,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Row(
                             children: [
                               SizedBox(
-                                width: 66,
+                                width: 74,
                                 child: Text(
                                   'MAC',
-                                  style: AppTypography.mono(
-                                    fontSize: 11,
-                                    color: AppColors.ash500,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: colors.textTertiary,
                                   ),
                                 ),
                               ),
@@ -372,22 +365,24 @@ class _DeviceCardState extends State<DeviceCard> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.mono(
-                                    fontSize: 12,
+                                    fontSize: 12.5,
                                     color: _isCopyHovered || _recentlyCopied
-                                        ? AppColors.frost
-                                        : AppColors.ash300,
+                                        ? colors.textPrimary
+                                        : colors.textSecondary,
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 6),
                               Icon(
-                                _recentlyCopied ? Icons.check : Icons.copy,
-                                size: 13,
+                                _recentlyCopied
+                                    ? Icons.check_rounded
+                                    : Icons.copy_rounded,
+                                size: 14,
                                 color: _recentlyCopied
-                                    ? AppColors.phosphor
+                                    ? colors.success
                                     : _isCopyHovered
-                                        ? AppColors.busbar400
-                                        : AppColors.ash500,
+                                    ? colors.primary
+                                    : colors.textTertiary,
                               ),
                             ],
                           ),
@@ -395,16 +390,17 @@ class _DeviceCardState extends State<DeviceCard> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 7),
                   Row(
                     children: [
                       SizedBox(
-                        width: 66,
+                        width: 74,
                         child: Text(
                           'Destination',
-                          style: AppTypography.mono(
-                            fontSize: 11,
-                            color: AppColors.ash500,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textTertiary,
                           ),
                         ),
                       ),
@@ -414,23 +410,26 @@ class _DeviceCardState extends State<DeviceCard> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.mono(
-                            fontSize: 12,
-                            color: isSent ? AppColors.phosphor : AppColors.ash300,
+                            fontSize: 12.5,
+                            color: isSent
+                                ? colors.success
+                                : colors.textSecondary,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 7),
                   Row(
                     children: [
                       SizedBox(
-                        width: 66,
+                        width: 74,
                         child: Text(
                           'Last wake',
-                          style: AppTypography.mono(
-                            fontSize: 11,
-                            color: AppColors.ash500,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textTertiary,
                           ),
                         ),
                       ),
@@ -439,11 +438,11 @@ class _DeviceCardState extends State<DeviceCard> {
                           lastWakeText,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTypography.sans(
-                            fontSize: 12,
+                          style: TextStyle(
+                            fontSize: 12.5,
                             color: widget.device.lastWokenAt != null
-                                ? AppColors.ash300
-                                : AppColors.ash500,
+                                ? colors.textSecondary
+                                : colors.textTertiary,
                           ),
                         ),
                       ),
@@ -453,88 +452,83 @@ class _DeviceCardState extends State<DeviceCard> {
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
-            // Primary Wake CTA
             Semantics(
               button: true,
               label: 'Wake ${widget.device.name}',
               child: MouseRegion(
-                cursor:
-                    isSending ? SystemMouseCursors.basic : SystemMouseCursors.click,
+                cursor: isSending
+                    ? SystemMouseCursors.basic
+                    : SystemMouseCursors.click,
                 onEnter: (_) => setState(() => _isWakeHovered = true),
                 onExit: (_) => setState(() => _isWakeHovered = false),
-                child: GestureDetector(
-                  onTap: isSending ? null : _handleWake,
-                  child: SizedBox(
-                    height: 44,
-                    width: double.infinity,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: isSent
-                            ? AppColors.phosphor.withValues(alpha: 0.16)
-                            : isSending
-                                ? AppColors.busbar500.withValues(alpha: 0.14)
-                                : _isWakeHovered
-                                    ? AppColors.busbar500
-                                    : AppColors.graphite850,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: isSent
-                              ? AppColors.phosphor.withValues(alpha: 0.65)
-                              : isSending || _isWakeHovered
-                                  ? AppColors.busbar500
-                                  : AppColors.busbar500.withValues(alpha: 0.45),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (isSending)
-                            const SizedBox(
-                              width: 15,
-                              height: 15,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.busbar400,
-                              ),
-                            )
-                          else
-                            Icon(
-                              isSent ? Icons.check_circle_outline : Icons.power_settings_new,
-                              size: 16,
-                              color: isSent
-                                  ? AppColors.phosphor
-                                  : _isWakeHovered
-                                      ? AppColors.graphite950
-                                      : AppColors.busbar400,
-                            ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              isSent
-                                  ? 'Packet Sent'
-                                  : isSending
-                                      ? 'Sending...'
-                                      : 'Wake Device',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.sans(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
+                child: SizedBox(
+                  height: 46,
+                  width: double.infinity,
+                  child: Material(
+                    color: isSent
+                        ? colors.successSoft
+                        : isSending
+                        ? colors.primarySoft
+                        : _isWakeHovered
+                        ? colors.primary
+                        : colors.primarySoft,
+                    borderRadius: BorderRadius.circular(OneUiRadius.pill),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: isSending ? null : _handleWake,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (isSending)
+                              SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colors.primary,
+                                ),
+                              )
+                            else
+                              Icon(
+                                isSent
+                                    ? Icons.check_circle_outline_rounded
+                                    : Icons.power_settings_new_rounded,
+                                size: 18,
                                 color: isSent
-                                    ? AppColors.phosphor
+                                    ? colors.success
+                                    : _isWakeHovered
+                                    ? colors.onPrimary
+                                    : colors.primary,
+                              ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                isSent
+                                    ? 'Packet Sent'
                                     : isSending
-                                        ? AppColors.busbar400
-                                        : _isWakeHovered
-                                            ? AppColors.graphite950
-                                            : AppColors.busbar400,
+                                    ? 'Sending...'
+                                    : 'Wake Device',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: isSent
+                                      ? colors.success
+                                      : isSending
+                                      ? colors.primary
+                                      : _isWakeHovered
+                                      ? colors.onPrimary
+                                      : colors.primary,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -542,36 +536,6 @@ class _DeviceCardState extends State<DeviceCard> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoBadge extends StatelessWidget {
-  const _InfoBadge({
-    required this.label,
-    required this.color,
-  });
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        label,
-        style: AppTypography.mono(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: color,
         ),
       ),
     );
