@@ -148,7 +148,7 @@ class WolModalHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.oneUi;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 14, 14),
+      padding: const EdgeInsets.fromLTRB(20, 20, 14, 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -159,6 +159,22 @@ class WolModalHeader extends StatelessWidget {
               child: IconButton(
                 onPressed: onClose ?? () => Navigator.of(context).maybePop(),
                 tooltip: 'Back',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 44,
+                  height: 44,
+                ),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(44, 44),
+                  maximumSize: const Size(44, 44),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(OneUiRadius.control),
+                  ),
+                  hoverColor: Colors.transparent,
+                  focusColor: Colors.transparent,
+                ),
                 icon: Icon(
                   Icons.arrow_back_rounded,
                   size: 21,

@@ -376,11 +376,17 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                       onPressed: _isCheckingForUpdates
                           ? null
                           : _checkForUpdates,
-                      isLoading: _isCheckingForUpdates,
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.system_update_alt, size: 16),
+                          if (_isCheckingForUpdates)
+                            SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          else
+                            const Icon(Icons.system_update_alt, size: 16),
                           SizedBox(width: 8),
                           Text('Check for Updates'),
                         ],
