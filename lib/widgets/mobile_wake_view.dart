@@ -233,44 +233,51 @@ class _MobileWakeViewState extends State<MobileWakeView>
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppColors.graphite700),
               ),
-              child: DropdownButton<String>(
-                value: device.id,
-                isExpanded: true,
-                itemHeight: null,
-                menuWidth: dropdownWidth,
-                menuMaxHeight: MediaQuery.sizeOf(context).height * 0.6,
-                borderRadius: BorderRadius.circular(10),
+              child: PopupMenuButton<String>(
+                enabled: !isTransmitting,
+                position: PopupMenuPosition.under,
+                offset: const Offset(0, 8),
+                constraints: BoxConstraints(
+                  minWidth: dropdownWidth,
+                  maxWidth: dropdownWidth,
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+                ),
+                color: AppColors.graphite850,
                 elevation: 12,
-                underline: const SizedBox.shrink(),
-                dropdownColor: AppColors.graphite850,
-                iconEnabledColor: AppColors.ash500,
-                icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                alignment: AlignmentDirectional.centerStart,
-                style: AppTypography.sans(fontSize: 14, color: AppColors.frost),
-                selectedItemBuilder: (context) => [
+                padding: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: AppColors.graphite700),
+                ),
+                onSelected: (id) {
+                  setState(() {
+                    _selectedDeviceId = id;
+                    _status = _WakeStatus.standby;
+                    _resetTimer?.cancel();
+                  });
+                },
+                itemBuilder: (context) => [
                   for (final item in widget.devices)
-                    _deviceDropdownEntry(item, selected: item.id == device.id),
-                ],
-                items: [
-                  for (final item in widget.devices)
-                    DropdownMenuItem<String>(
+                    PopupMenuItem<String>(
                       value: item.id,
+                      height: 68,
                       child: _deviceDropdownEntry(
                         item,
                         selected: item.id == device.id,
                       ),
                     ),
                 ],
-                onChanged: isTransmitting
-                    ? null
-                    : (id) {
-                        if (id == null) return;
-                        setState(() {
-                          _selectedDeviceId = id;
-                          _status = _WakeStatus.standby;
-                          _resetTimer?.cancel();
-                        });
-                      },
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _deviceDropdownEntry(device, selected: true),
+                    ),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: AppColors.ash500,
+                    ),
+                  ],
+                ),
               ),
             ),
             Expanded(

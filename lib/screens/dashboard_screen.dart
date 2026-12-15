@@ -584,33 +584,19 @@ class _DashboardScreenState extends State<DashboardScreen>
       children: [
         Text(
           'Your devices',
-          style: AppTypography.pageTitle(context, compact: true),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: colors.textPrimary,
+            height: 1.2,
+          ),
         ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text(
-              _isLoading ? '—' : '${_devices.length}',
-              style: AppTypography.sans(
-                fontSize: 22,
-                fontWeight: FontWeight.w600,
-                color: colors.textPrimary,
-                height: 1.0,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              _devices.length == 1 ? 'saved' : 'saved',
-              style: AppTypography.sans(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: colors.textSecondary,
-              ),
-            ),
-          ],
+        const SizedBox(height: 3),
+        Text(
+          '${_isLoading ? '—' : _devices.length} saved',
+          style: TextStyle(fontSize: 12, color: colors.textSecondary),
         ),
       ],
     );
@@ -621,7 +607,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       children: [
         WolButton(
           variant: WolButtonVariant.secondary,
-          size: WolButtonSize.normal,
+          size: WolButtonSize.sm,
           tooltip: 'Scan local network for devices',
           onPressed: _openDiscoverModal,
           child: const Row(
@@ -631,7 +617,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'Scan LAN',
+                  'Scan',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -641,7 +627,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
         WolButton(
           variant: WolButtonVariant.primary,
-          size: WolButtonSize.normal,
+          size: WolButtonSize.sm,
           tooltip: 'Add a new computer',
           onPressed: () => _openAddModal(),
           child: const Row(
@@ -651,7 +637,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'Add Device',
+                  'Add',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -664,7 +650,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 480) {
+        if (constraints.maxWidth < 280) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [titleBlock, const SizedBox(height: 14), actions],
@@ -675,7 +661,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Flexible(child: titleBlock),
-            const SizedBox(width: 16),
+            const SizedBox(width: 10),
             actions,
           ],
         );

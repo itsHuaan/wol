@@ -115,8 +115,8 @@ void main() {
       expect(find.text('Add First Device'), findsOneWidget);
       expect(find.text('Scan Local Network'), findsOneWidget);
 
-      // Open Add Device modal
-      await tester.tap(find.text('Add Device'));
+      // Open Add modal
+      await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
 
       expect(find.text('New Device'), findsOneWidget);
@@ -133,7 +133,7 @@ void main() {
 
       expect(find.text('D8:5E:D3:99:60:74'), findsOneWidget);
 
-      await tester.tap(find.text('Add Device').last);
+      await tester.tap(find.text('Add').last);
       await tester.pumpAndSettle();
 
       expect(find.text('homelab-nas'), findsOneWidget);
@@ -272,7 +272,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open Scan LAN modal
-      await tester.tap(find.text('Scan LAN'));
+      await tester.tap(find.text('Scan'));
       await tester.pumpAndSettle();
 
       expect(find.text('LOCAL NETWORK SCAN'), findsOneWidget);
@@ -291,7 +291,7 @@ void main() {
         find.widgetWithText(TextField, 'e.g. Office PC or Home NAS'),
         'lab-node',
       );
-      await tester.tap(find.text('Add Device').last);
+      await tester.tap(find.text('Add').last);
       await tester.pumpAndSettle();
 
       expect(find.text('lab-node'), findsOneWidget);
