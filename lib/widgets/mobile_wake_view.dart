@@ -16,14 +16,18 @@ class MobileWakeView extends StatefulWidget {
   const MobileWakeView({
     super.key,
     required this.devices,
+    this.initialSelectedDeviceId,
     required this.onWake,
+    this.onSelectedDeviceChanged,
     required this.onEdit,
     required this.onDelete,
     this.onCopyMac,
   });
 
   final List<Device> devices;
+  final String? initialSelectedDeviceId;
   final Future<bool> Function(Device device) onWake;
+  final ValueChanged<String>? onSelectedDeviceChanged;
   final ValueChanged<Device> onEdit;
   final ValueChanged<Device> onDelete;
   final VoidCallback? onCopyMac;
@@ -50,6 +54,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
   @override
   void initState() {
     super.initState();
+    _selectedDeviceId = widget.initialSelectedDeviceId;
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
@@ -215,6 +220,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
       _status = _WakeStatus.standby;
       _resetTimer?.cancel();
     });
+    widget.onSelectedDeviceChanged?.call(selectedId);
   }
 
   @override

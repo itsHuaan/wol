@@ -196,7 +196,7 @@ void main() {
         find.widgetWithText(TextField, 'e.g. Office PC or Home NAS'),
         'studio-rig',
       );
-      await tester.tap(find.text('Save Changes'));
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(find.text('studio-rig'), findsOneWidget);
 

@@ -46,6 +46,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen>
     with TickerProviderStateMixin {
   List<Device> _devices = [];
+  String? _selectedDeviceId;
   AppSettings _settings = const AppSettings();
   bool _isLoading = true;
   bool _isCheckingForUpdates = false;
@@ -75,12 +76,24 @@ class _DashboardScreenState extends State<DashboardScreen>
       final results = await Future.wait([
         widget.deviceRepository.loadDevices(),
         widget.settingsRepository.loadSettings(),
+        widget.deviceRepository.loadSelectedDeviceId(),
       ]);
       if (!mounted) return;
+      final devices = results[0] as List<Device>;
+      final savedSelectedDeviceId = results[2] as String?;
+      final selectedDeviceId = devices.any(
+        (device) => device.id == savedSelectedDeviceId,
+      )
+          ? savedSelectedDeviceId
+          : null;
       setState(() {
-        _devices = results[0] as List<Device>;
+        _devices = devices;
+        _selectedDeviceId = selectedDeviceId;
         _settings = results[1] as AppSettings;
       });
+      if (savedSelectedDeviceId != null && selectedDeviceId == null) {
+        await _saveSelectedDeviceId(null);
+      }
     } catch (_) {
       if (mounted) {
         widget.toastController.error('Failed to load devices');
@@ -96,9 +109,40 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<void> _refreshDevices() async {
     try {
       final loaded = await widget.deviceRepository.loadDevices();
-      if (mounted) setState(() => _devices = loaded);
+      if (!mounted) return;
+      final selectedDeviceId = loaded.any(
+        (device) => device.id == _selectedDeviceId,
+      )
+          ? _selectedDeviceId
+          : null;
+      setState(() {
+        _devices = loaded;
+        _selectedDeviceId = selectedDeviceId;
+      });
+      if (selectedDeviceId == null) {
+        await _saveSelectedDeviceId(null);
+      }
     } catch (_) {
       if (mounted) widget.toastController.error('Failed to load devices');
+    }
+  }
+
+  Future<void> _handleSelectedDeviceChanged(String deviceId) async {
+    if (mounted) {
+      setState(() => _selectedDeviceId = deviceId);
+    } else {
+      _selectedDeviceId = deviceId;
+    }
+    await _saveSelectedDeviceId(deviceId);
+  }
+
+  Future<void> _saveSelectedDeviceId(String? deviceId) async {
+    try {
+      await widget.deviceRepository.saveSelectedDeviceId(deviceId);
+    } catch (_) {
+      if (mounted) {
+        widget.toastController.error('Failed to save selected device');
+      }
     }
   }
 
@@ -246,9 +290,16 @@ class _DashboardScreenState extends State<DashboardScreen>
     try {
       await widget.deviceRepository.deleteDevice(device.id);
       if (mounted) {
+        final deletedSelectedDevice = _selectedDeviceId == device.id;
         setState(() {
           _devices = _devices.where((d) => d.id != device.id).toList();
+          if (deletedSelectedDevice) {
+            _selectedDeviceId = _devices.isEmpty ? null : _devices.first.id;
+          }
         });
+        if (deletedSelectedDevice) {
+          await _saveSelectedDeviceId(_selectedDeviceId);
+        }
         widget.toastController.success('Device deleted');
       }
     } catch (_) {
@@ -890,7 +941,9 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (!isTablet) {
       final wakeView = MobileWakeView(
         devices: visibleDevices,
+        initialSelectedDeviceId: _selectedDeviceId,
         onWake: _handleWakeDevice,
+        onSelectedDeviceChanged: _handleSelectedDeviceChanged,
         onEdit: _openEditPage,
         onDelete: _confirmDeleteDevice,
         onCopyMac: () =>

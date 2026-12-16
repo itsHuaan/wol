@@ -7,6 +7,7 @@ class DeviceRepository {
       : _storage = storage ?? FileLocalStorage();
 
   static const String _storageKey = 'devices';
+  static const String _selectedDeviceStorageKey = 'selected_device_id';
   static int _idCounter = 0;
 
   final LocalStorage _storage;
@@ -26,6 +27,18 @@ class DeviceRepository {
       _storageKey,
       devices.map((d) => d.toJson()).toList(),
     );
+  }
+
+  Future<String?> loadSelectedDeviceId() {
+    return _storage.readString(_selectedDeviceStorageKey);
+  }
+
+  Future<void> saveSelectedDeviceId(String? deviceId) async {
+    if (deviceId == null) {
+      await _storage.remove(_selectedDeviceStorageKey);
+    } else {
+      await _storage.writeString(_selectedDeviceStorageKey, deviceId);
+    }
   }
 
   Future<Device> addDevice({

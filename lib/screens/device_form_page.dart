@@ -576,7 +576,7 @@ class _DeviceFormPageState extends State<DeviceFormPage> {
                   WolButton(
                     isLoading: _isLoading,
                     onPressed: _handleSubmit,
-                    child: Text(_isEditing ? 'Save Changes' : 'Add Device'),
+                    child: Text(_isEditing ? 'Save' : 'Add Device'),
                   ),
                 ],
               ),
