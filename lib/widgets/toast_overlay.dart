@@ -73,8 +73,7 @@ class ToastController extends ChangeNotifier {
   }
 }
 
-/// Floating One UI toast overlay positioned cleanly above bottom bars on mobile
-/// and anchored bottom-right on tablet/desktop.
+/// Floating One UI toast overlay anchored to the top of the screen.
 class ToastOverlay extends StatelessWidget {
   const ToastOverlay({
     super.key,
@@ -90,11 +89,6 @@ class ToastOverlay extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < OneUiBreakpoints.tablet;
-        final bottomOffset =
-            isNarrow &&
-                constraints.maxHeight >= OneUiBreakpoints.ultraShortWindow
-            ? 88.0
-            : 18.0;
 
         return Stack(
           children: [
@@ -108,12 +102,11 @@ class ToastOverlay extends StatelessWidget {
                 return Positioned(
                   left: isNarrow ? 16 : null,
                   right: 16,
-                  top: isNarrow ? null : 16,
-                  bottom: isNarrow ? bottomOffset : null,
+                  top: 16,
                   child: SafeArea(
                     child: Align(
                       alignment: isNarrow
-                          ? Alignment.bottomCenter
+                          ? Alignment.topCenter
                           : Alignment.topRight,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 380),
@@ -169,7 +162,7 @@ class _ToastCard extends StatelessWidget {
         return Opacity(
           opacity: value,
           child: Transform.translate(
-            offset: Offset(0, (1 - value) * 10),
+            offset: Offset(0, -(1 - value) * 20),
             child: child,
           ),
         );

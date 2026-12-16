@@ -416,12 +416,16 @@ class _SettingsPageState extends State<SettingsPage> {
                                         : _checkForUpdates,
                                     child: SizedBox(
                                       width: 38,
-                                      height: 15,
                                       child: Center(
                                         child: _isCheckingForUpdates
-                                            ? CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: colors.textSecondary,
+                                            ? SizedBox.square(
+                                                dimension: 16,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color:
+                                                          colors.textSecondary,
+                                                    ),
                                               )
                                             : const Text('Check'),
                                       ),
