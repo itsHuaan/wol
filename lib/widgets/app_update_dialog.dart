@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_update_service.dart';
@@ -41,6 +44,18 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
   double? get _progress => _totalBytes > 0
       ? (_receivedBytes / _totalBytes).clamp(0.0, 1.0).toDouble()
       : null;
+
+  String _friendlyError(Object error) {
+    if (error is SocketException ||
+        error is HttpException ||
+        error is TimeoutException) {
+      return 'Could not download the update. Check your internet connection and try again.';
+    }
+    if (error is FileSystemException) {
+      return 'Could not save or verify the update. Check your connection and available storage, then try again.';
+    }
+    return 'Could not complete the update. Please try again.';
+  }
 
   Future<void> _downloadAndInstall() async {
     if (_isWorking) return;
@@ -87,7 +102,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
 
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = _friendlyError(error));
     } finally {
       if (mounted) setState(() => _isWorking = false);
     }

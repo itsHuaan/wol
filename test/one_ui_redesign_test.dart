@@ -287,7 +287,7 @@ void main() {
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, '10'), '99');
-      await tester.tap(find.text('Save Settings'));
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(find.text('1–60s'), findsOneWidget);
 
@@ -297,7 +297,7 @@ void main() {
       );
       await tester.tap(find.text('Allow self-signed HTTPS certificates'));
       await tester.pump();
-      await tester.tap(find.text('Save Settings'));
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
       final savedSettings = await settingsRepo.loadSettings();

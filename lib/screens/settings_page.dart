@@ -414,8 +414,18 @@ class _SettingsPageState extends State<SettingsPage> {
                                     onPressed: _isCheckingForUpdates
                                         ? null
                                         : _checkForUpdates,
-                                    isLoading: _isCheckingForUpdates,
-                                    child: const Text('Check'),
+                                    child: SizedBox(
+                                      width: 38,
+                                      height: 15,
+                                      child: Center(
+                                        child: _isCheckingForUpdates
+                                            ? CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: colors.textSecondary,
+                                              )
+                                            : const Text('Check'),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -466,7 +476,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         WolButton(
                           isLoading: _isSaving,
                           onPressed: _saveAndClose,
-                          child: const Text('Save Settings'),
+                          child: const Text('Save'),
                         ),
                       ],
                     ),
