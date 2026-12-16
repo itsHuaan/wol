@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
@@ -5,7 +7,6 @@ import '../theme/app_theme.dart';
 /// Real top-level destinations mapped from existing app workflows.
 enum OneUiNavDestination {
   devices('Devices', Icons.devices_outlined, Icons.devices),
-  discover('Discover', Icons.radar_outlined, Icons.radar),
   settings('Settings', Icons.settings_outlined, Icons.settings);
 
   const OneUiNavDestination(this.label, this.icon, this.selectedIcon);
@@ -13,6 +14,54 @@ enum OneUiNavDestination {
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+}
+
+/// Popup menu row with a rounded hover and focus surface.
+class OneUiPopupMenuItem<T> extends PopupMenuItem<T> {
+  const OneUiPopupMenuItem({
+    super.key,
+    super.value,
+    super.onTap,
+    super.enabled,
+    super.height,
+    super.padding,
+    super.textStyle,
+    super.labelTextStyle,
+    super.mouseCursor,
+    required super.child,
+  });
+
+  @override
+  PopupMenuItemState<T, PopupMenuItem<T>> createState() =>
+      _OneUiPopupMenuItemState<T>();
+}
+
+class _OneUiPopupMenuItemState<T>
+    extends PopupMenuItemState<T, PopupMenuItem<T>> {
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final padding =
+        widget.padding ??
+        EdgeInsets.symmetric(horizontal: theme.useMaterial3 ? 12 : 16);
+    return MergeSemantics(
+      child: Semantics(
+        role: SemanticsRole.menuItem,
+        button: true,
+        enabled: widget.enabled,
+        child: InkWell(
+          borderRadius: const BorderRadius.all(Radius.circular(12)),
+          onTap: widget.enabled ? handleTap : null,
+          canRequestFocus: widget.enabled,
+          mouseCursor: widget.mouseCursor,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: widget.height),
+            child: Padding(padding: padding, child: widget.child),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Restrained One UI-inspired route transition: subtle slide+fade on narrow
@@ -50,8 +99,8 @@ class OneUiPageRoute<T> extends PageRouteBuilder<T> {
       );
 }
 
-/// Responsive navigation chrome hosting the three existing destinations
-/// (`Devices`, `Discover`, `Settings`) without inventing artificial routes.
+/// Responsive navigation chrome hosting the existing destinations
+/// (`Devices`, `Settings`) without inventing artificial routes.
 ///
 /// - Mobile (`< 680px`): optional bottom navigation bar for thumb reach.
 /// - Tablet (`680–1023px`): compact left navigation rail.

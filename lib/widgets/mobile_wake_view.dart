@@ -278,23 +278,13 @@ class _MobileWakeViewState extends State<MobileWakeView>
                       ),
                     ),
                   ),
-                  if (widget.onCopyMac != null)
-                    SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: IconButton(
-                        tooltip: 'Copy MAC address',
-                        onPressed: () => _copySelectedMac(device),
-                        icon: Icon(
-                          Icons.copy_rounded,
-                          size: 18,
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
                   PopupMenuButton<String>(
                     tooltip: 'Device options',
                     padding: EdgeInsets.zero,
+                    borderRadius: BorderRadius.circular(14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
                     constraints: const BoxConstraints(
                       minWidth: 168,
                       maxWidth: 220,
@@ -309,7 +299,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                       }
                     },
                     itemBuilder: (context) => [
-                      PopupMenuItem<String>(
+                      OneUiPopupMenuItem<String>(
                         value: 'edit',
                         height: 44,
                         child: Row(
@@ -333,7 +323,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                           ],
                         ),
                       ),
-                      PopupMenuItem<String>(
+                      OneUiPopupMenuItem<String>(
                         value: 'copy',
                         height: 44,
                         child: Row(
@@ -357,7 +347,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                           ],
                         ),
                       ),
-                      PopupMenuItem<String>(
+                      OneUiPopupMenuItem<String>(
                         value: 'delete',
                         height: 44,
                         child: Row(

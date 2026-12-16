@@ -44,7 +44,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
 
     final actionButton = WolButton(
       variant: WolButtonVariant.secondary,
-      size: WolButtonSize.sm,
+      size: WolButtonSize.normal,
       isLoading: _isRefreshing,
       tooltip: 'Refresh ARP cache',
       onPressed: _isRefreshing ? null : _handleRefresh,
@@ -53,7 +53,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
 
     return OneUiCard(
       radius: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final textContent = Column(
@@ -63,7 +63,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
               Text(
                 'Refresh ARP cache',
                 style: TextStyle(
-                  fontSize: 14.5,
+                  fontSize: 16,
                   fontWeight: FontWeight.w600,
                   color: colors.textPrimary,
                 ),
@@ -72,7 +72,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
               Text(
                 'Update the local address cache to help wake devices on your network.',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   color: colors.textSecondary,
                   height: 1.35,
                 ),
@@ -87,37 +87,27 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
             ],
           );
 
-          if (constraints.maxWidth < 360) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                textContent,
-                const SizedBox(height: 12),
-                Align(alignment: Alignment.centerRight, child: actionButton),
-              ],
-            );
-          }
-
           return Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: colors.primarySoft,
-                  borderRadius: BorderRadius.circular(13),
+              if (constraints.maxWidth >= 360) ...[
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: colors.primarySoft,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    Icons.sync_rounded,
+                    size: 21,
+                    color: colors.primary,
+                  ),
                 ),
-                child: Icon(
-                  Icons.sync_rounded,
-                  size: 19,
-                  color: colors.primary,
-                ),
-              ),
-              const SizedBox(width: 14),
+                const SizedBox(width: 14),
+              ],
               Expanded(child: textContent),
-              const SizedBox(width: 14),
+              const SizedBox(width: 10),
               actionButton,
             ],
           );

@@ -19,7 +19,6 @@ import '../widgets/one_ui_components.dart';
 import '../widgets/toast_overlay.dart';
 import '../widgets/wol_button.dart';
 import 'device_form_page.dart';
-import 'discover_page.dart';
 import 'settings_page.dart';
 
 /// Unified responsive Samsung One UI Wake-on-LAN dashboard across mobile,
@@ -259,24 +258,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
-  OneUiPageRoute<void> _buildDiscoverRoute() {
-    return OneUiPageRoute<void>(
-      builder: (pageContext) => DiscoverPage(
-        existingDevices: _devices,
-        onScan: () =>
-            widget.discoveryService.discoverDevices(activeProbe: true),
-        onGetSubnets: () => widget.discoveryService.getLocalSubnets(),
-        onSelect: (discovered) {
-          _openAddPage(
-            prefillMac: discovered.macAddress ?? '',
-            prefillDiscoveredIp: discovered.ipAddress,
-          );
-        },
-        onNavigate: (dest) => _navigateFromSubpage(pageContext, dest),
-      ),
-    );
-  }
-
   OneUiPageRoute<void> _buildSettingsRoute() {
     return OneUiPageRoute<void>(
       builder: (pageContext) => SettingsPage(
@@ -303,15 +284,9 @@ class _DashboardScreenState extends State<DashboardScreen>
     switch (destination) {
       case OneUiNavDestination.devices:
         navigator.pop();
-      case OneUiNavDestination.discover:
-        navigator.pushReplacement(_buildDiscoverRoute());
       case OneUiNavDestination.settings:
         navigator.pushReplacement(_buildSettingsRoute());
     }
-  }
-
-  Future<void> _openDiscoverPage() async {
-    await Navigator.of(context).push<void>(_buildDiscoverRoute());
   }
 
   Future<void> _openSettingsPage() async {
@@ -347,8 +322,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     switch (destination) {
       case OneUiNavDestination.devices:
         break;
-      case OneUiNavDestination.discover:
-        _openDiscoverPage();
       case OneUiNavDestination.settings:
         _openSettingsPage();
     }
@@ -688,26 +661,6 @@ class _DashboardScreenState extends State<DashboardScreen>
       children: [
         if (showWakeModeInHeader) _buildWakeModeToggle(context),
         WolButton(
-          variant: WolButtonVariant.secondary,
-          size: WolButtonSize.normal,
-          tooltip: 'Scan local network for devices',
-          onPressed: _openDiscoverPage,
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.radar_rounded, size: 17),
-              SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  'Scan',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-        WolButton(
           variant: WolButtonVariant.primary,
           size: WolButtonSize.normal,
           tooltip: 'Add a new computer',
@@ -743,13 +696,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  WolButton(
-                    variant: WolButtonVariant.secondary,
-                    size: WolButtonSize.icon,
-                    tooltip: 'Scan local network for devices',
-                    onPressed: _openDiscoverPage,
-                    child: const Icon(Icons.radar_rounded, size: 20),
-                  ),
                   WolButton(
                     variant: WolButtonVariant.primary,
                     size: WolButtonSize.normal,
@@ -798,14 +744,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              WolButton(
-                variant: WolButtonVariant.secondary,
-                size: WolButtonSize.icon,
-                tooltip: 'Scan local network for devices',
-                onPressed: _openDiscoverPage,
-                child: const Icon(Icons.radar_rounded, size: 20),
               ),
               const SizedBox(width: 8),
               WolButton(
@@ -936,18 +874,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                         Icon(Icons.add_rounded, size: 18),
                         SizedBox(width: 8),
                         Text('Add First Device'),
-                      ],
-                    ),
-                  ),
-                  WolButton(
-                    variant: WolButtonVariant.secondary,
-                    onPressed: _openDiscoverPage,
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.radar_rounded, size: 17),
-                        SizedBox(width: 8),
-                        Text('Scan Local Network'),
                       ],
                     ),
                   ),

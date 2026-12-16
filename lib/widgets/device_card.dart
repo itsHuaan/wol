@@ -36,15 +36,11 @@ class _DeviceCardState extends State<DeviceCard> {
   _CardWakeStatus _wakeStatus = _CardWakeStatus.idle;
   bool _isCardHovered = false;
   bool _isWakeHovered = false;
-  bool _isCopyHovered = false;
-  bool _recentlyCopied = false;
   Timer? _wakeResetTimer;
-  Timer? _copyResetTimer;
 
   @override
   void dispose() {
     _wakeResetTimer?.cancel();
-    _copyResetTimer?.cancel();
     super.dispose();
   }
 
@@ -71,14 +67,6 @@ class _DeviceCardState extends State<DeviceCard> {
   Future<void> _handleCopyMac() async {
     await Clipboard.setData(ClipboardData(text: widget.device.macAddress));
     widget.onCopyMac();
-    if (!mounted) return;
-    _copyResetTimer?.cancel();
-    setState(() => _recentlyCopied = true);
-    _copyResetTimer = Timer(const Duration(milliseconds: 1600), () {
-      if (mounted) {
-        setState(() => _recentlyCopied = false);
-      }
-    });
   }
 
   String _describeTargetSummary(String hostText, int port) {
@@ -193,6 +181,10 @@ class _DeviceCardState extends State<DeviceCard> {
                 PopupMenuButton<String>(
                   tooltip: 'Device options',
                   padding: EdgeInsets.zero,
+                  borderRadius: BorderRadius.circular(14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
                   constraints: const BoxConstraints(
                     minWidth: 168,
                     maxWidth: 220,
@@ -207,7 +199,7 @@ class _DeviceCardState extends State<DeviceCard> {
                     }
                   },
                   itemBuilder: (context) => [
-                    PopupMenuItem<String>(
+                    OneUiPopupMenuItem<String>(
                       value: 'edit',
                       height: 44,
                       child: Row(
@@ -233,7 +225,7 @@ class _DeviceCardState extends State<DeviceCard> {
                         ],
                       ),
                     ),
-                    PopupMenuItem<String>(
+                    OneUiPopupMenuItem<String>(
                       value: 'copy',
                       height: 44,
                       child: Row(
@@ -259,7 +251,7 @@ class _DeviceCardState extends State<DeviceCard> {
                         ],
                       ),
                     ),
-                    PopupMenuItem<String>(
+                    OneUiPopupMenuItem<String>(
                       value: 'delete',
                       height: 44,
                       child: Row(
@@ -340,64 +332,31 @@ class _DeviceCardState extends State<DeviceCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Tooltip(
-                    message: 'Copy MAC address',
-                    child: Semantics(
-                      button: true,
-                      label: 'Copy MAC address',
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        onEnter: (_) => setState(() => _isCopyHovered = true),
-                        onExit: (_) => setState(() => _isCopyHovered = false),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: _handleCopyMac,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 74,
-                                  child: Text(
-                                    'MAC',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: colors.textTertiary,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    widget.device.macAddress,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.mono(
-                                      fontSize: 12.5,
-                                      color: _isCopyHovered || _recentlyCopied
-                                          ? colors.textPrimary
-                                          : colors.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  _recentlyCopied
-                                      ? Icons.check_rounded
-                                      : Icons.copy_rounded,
-                                  size: 14,
-                                  color: _recentlyCopied
-                                      ? colors.success
-                                      : _isCopyHovered
-                                      ? colors.primary
-                                      : colors.textTertiary,
-                                ),
-                              ],
-                            ),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 74,
+                        child: Text(
+                          'MAC',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textTertiary,
                           ),
                         ),
                       ),
-                    ),
+                      Expanded(
+                        child: Text(
+                          widget.device.macAddress,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.mono(
+                            fontSize: 12.5,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 7),
                   Row(

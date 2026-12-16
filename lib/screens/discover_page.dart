@@ -135,7 +135,6 @@ class _DiscoverPageState extends State<DiscoverPage>
   }
 
   void _handleDestination(OneUiNavDestination destination) {
-    if (destination == OneUiNavDestination.discover) return;
     if (widget.onNavigate != null) {
       widget.onNavigate!(destination);
       return;
@@ -160,7 +159,7 @@ class _DiscoverPageState extends State<DiscoverPage>
               outerConstraints.maxWidth >= OneUiBreakpoints.tablet;
 
           return OneUiNavShell(
-            currentDestination: OneUiNavDestination.discover,
+            currentDestination: OneUiNavDestination.devices,
             onDestinationSelected: _handleDestination,
             showMobileBottomNav: false,
             child: LayoutBuilder(
