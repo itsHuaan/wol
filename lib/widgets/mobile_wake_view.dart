@@ -411,6 +411,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                         vertical: 12,
                       ),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Container(
                             width: 36,
@@ -464,6 +465,10 @@ class _MobileWakeViewState extends State<MobileWakeView>
                             ),
                           ),
                           const SizedBox(width: 8),
+                          OneUiBadge(
+                            label: device.internalNetwork ? 'LAN' : 'WAN',
+                          ),
+                          const SizedBox(width: 8),
                           Icon(
                             Icons.unfold_more_rounded,
                             size: 20,
@@ -484,7 +489,6 @@ class _MobileWakeViewState extends State<MobileWakeView>
                     runSpacing: 6,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      OneUiBadge(label: device.internalNetwork ? 'LAN' : 'WAN'),
                       Text(
                         'Last wake: $lastWakeLabel',
                         style: TextStyle(
@@ -691,6 +695,7 @@ class _SheetDeviceOption extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
               width: 38,
@@ -723,7 +728,7 @@ class _SheetDeviceOption extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '$host · UDP ${device.port} · ${device.macAddress}',
+                    '$host · UDP ${device.port}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.mono(
@@ -731,9 +736,20 @@ class _SheetDeviceOption extends StatelessWidget {
                       color: colors.textSecondary,
                     ),
                   ),
+                  Text(
+                    device.macAddress,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.mono(
+                      fontSize: 10.5,
+                      color: colors.textTertiary,
+                    ),
+                  ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
+            OneUiBadge(label: device.internalNetwork ? 'LAN' : 'WAN'),
             const SizedBox(width: 8),
             if (selected)
               Icon(Icons.check_circle_rounded, size: 21, color: colors.primary)
