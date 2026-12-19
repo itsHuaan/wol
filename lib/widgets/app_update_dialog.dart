@@ -70,7 +70,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         await widget.updateService.openInstallPermissionSettings();
         if (mounted) {
           setState(() {
-            _status = 'Allow installs from WOL in Android settings, then tap Install update again.';
+            _status = 'Allow installs from WoL in Android settings, then tap Install update again.';
           });
         }
         return;
@@ -94,7 +94,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         await widget.updateService.openInstallPermissionSettings();
         if (mounted) {
           setState(() {
-            _status = 'Allow installs from WOL in Android settings, then tap Install update again.';
+            _status = 'Allow installs from WoL in Android settings, then tap Install update again.';
           });
         }
         return;
@@ -127,7 +127,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         children: [
           const WolModalHeader(
             eyebrow: 'UPDATE AVAILABLE',
-            title: 'New WOL version',
+            title: 'New WoL version',
             leadingIcon: Icons.system_update_alt_rounded,
           ),
           Flexible(
@@ -190,7 +190,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'Android may ask you to allow WOL to install apps from this source before it opens the installer.',
+                    'Android may ask you to allow WoL to install apps from this source before it opens the installer.',
                     style: TextStyle(
                       fontSize: 12,
                       color: colors.textTertiary,

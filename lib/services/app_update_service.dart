@@ -64,7 +64,7 @@ class AppUpdateService {
       );
       request.headers
         ..set(HttpHeaders.acceptHeader, 'application/vnd.github+json')
-        ..set(HttpHeaders.userAgentHeader, 'WOL-Android-App');
+        ..set(HttpHeaders.userAgentHeader, 'WoL-Android-App');
       final response = await request.close().timeout(
         const Duration(seconds: 30),
       );
@@ -123,7 +123,7 @@ class AppUpdateService {
         final manifestRequest = await client.getUrl(manifestUrl);
         manifestRequest.headers
           ..set(HttpHeaders.acceptHeader, 'application/octet-stream')
-          ..set(HttpHeaders.userAgentHeader, 'WOL-Android-App');
+          ..set(HttpHeaders.userAgentHeader, 'WoL-Android-App');
         final manifestResponse = await manifestRequest.close().timeout(
           const Duration(seconds: 30),
         );
@@ -187,7 +187,7 @@ class AppUpdateService {
       ..connectionTimeout = const Duration(seconds: 30);
     try {
       final request = await client.getUrl(release.downloadUrl);
-      request.headers.set(HttpHeaders.userAgentHeader, 'WOL-Android-App');
+      request.headers.set(HttpHeaders.userAgentHeader, 'WoL-Android-App');
       request.headers.set(HttpHeaders.acceptHeader, 'application/octet-stream');
       final response = await request.close().timeout(
         const Duration(minutes: 2),

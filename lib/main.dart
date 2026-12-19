@@ -46,7 +46,7 @@ class _WolAppState extends State<WolApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'WOL',
+      title: 'WoL',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

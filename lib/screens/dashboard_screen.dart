@@ -20,6 +20,7 @@ import '../widgets/toast_overlay.dart';
 import '../widgets/wol_button.dart';
 import 'device_form_page.dart';
 import 'settings_page.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 /// Unified responsive Samsung One UI Wake-on-LAN dashboard across mobile,
 /// tablet, and desktop layouts.
@@ -352,7 +353,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       final release = await updateService.checkForUpdate();
       if (!mounted) return;
       if (release == null) {
-        widget.toastController.success('WOL is up to date');
+        widget.toastController.success('WoL is up to date');
         return;
       }
       await showAppUpdateDialog(
@@ -555,14 +556,16 @@ class _DashboardScreenState extends State<DashboardScreen>
                   Container(
                     width: 32,
                     height: 32,
+                    padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
                       color: colors.primary,
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: Icon(
-                      Icons.power_settings_new,
-                      size: 18,
-                      color: colors.onPrimary,
+                    child: SvgPicture.asset(
+                      'assets/icons/bell_wi_fi.svg',
+                      width: 18,
+                      height: 18,
+                      colorFilter: ColorFilter.mode(colors.onPrimary, BlendMode.srcIn),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -571,7 +574,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   child: Row(
                     children: [
                       Text(
-                        'WOL',
+                        'WoL',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 /// Real top-level destinations mapped from existing app workflows.
 enum OneUiNavDestination {
@@ -77,13 +78,17 @@ class OneUiNavShell extends StatelessWidget {
                         Container(
                           width: 40,
                           height: 40,
+                          padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
                             color: Theme.of(context).colorScheme.primary,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Icon(
-                            Icons.power_settings_new,
-                            color: Theme.of(context).colorScheme.onPrimary,
+                          child: SvgPicture.asset(
+                            'assets/icons/bell_wi_fi.svg',
+                            colorFilter: ColorFilter.mode(
+                              Theme.of(context).colorScheme.onPrimary,
+                              BlendMode.srcIn,
+                            ),
                           ),
                         ),
                         if (isDesktop) ...[

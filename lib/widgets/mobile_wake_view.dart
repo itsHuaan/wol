@@ -537,7 +537,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                         child: Icon(
                           isSent
                               ? Icons.check_rounded
-                              : Icons.power_settings_new,
+                              : Icons.power_settings_new_rounded,
                           key: ValueKey(isSent),
                           size: wakeButtonSize * 0.36,
                         ),
