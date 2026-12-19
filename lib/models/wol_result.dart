@@ -32,6 +32,6 @@ class WolTransmissionResult {
         ? ' after router port-forward sync'
         : '';
     return 'Sent $countLabel ($packetSizeBytes B) to $targetLabel via $resolvedAddress:$port$routerSuffix. '
-        'UDP dispatch succeeded locally; target power state is not independently confirmed.';
+        'UDP dispatch succeeded locally.';
   }
 }

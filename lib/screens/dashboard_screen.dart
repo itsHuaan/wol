@@ -168,8 +168,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         }
         widget.toastController.success(
           'Sent wake packet to ${device.name} '
-          '(${result.resolvedAddress}:${result.port}). '
-          'Target power state is not reported by WoL.',
+          '(${result.resolvedAddress}:${result.port}).',
         );
       }
       return true;

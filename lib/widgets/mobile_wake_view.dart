@@ -550,61 +550,6 @@ class _MobileWakeViewState extends State<MobileWakeView>
           ),
         );
 
-        final statusPill = Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: isSent
-                ? colors.successSoft
-                : isTransmitting
-                ? colors.primarySoft
-                : colors.surface,
-            borderRadius: BorderRadius.circular(OneUiRadius.pill),
-            border: colors.isDark
-                ? Border.all(
-                    color: isSent
-                        ? colors.success.withValues(alpha: 0.45)
-                        : colors.border,
-                  )
-                : null,
-            boxShadow: colors.cardShadow,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: isTransmitting
-                      ? colors.primary
-                      : isSent
-                      ? colors.success
-                      : colors.textTertiary,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                isTransmitting
-                    ? 'TRANSMITTING'
-                    : isSent
-                    ? 'PACKET SENT'
-                    : 'STANDBY',
-                style: AppTypography.mono(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: isSent
-                      ? colors.success
-                      : isTransmitting
-                      ? colors.primary
-                      : colors.textSecondary,
-                  letterSpacing: 1.0,
-                ),
-              ),
-            ],
-          ),
-        );
-
         if (needsScroll) {
           return SingleChildScrollView(
             child: Column(
@@ -614,7 +559,6 @@ class _MobileWakeViewState extends State<MobileWakeView>
                 const SizedBox(height: 12),
                 powerRing,
                 const SizedBox(height: 10),
-                statusPill,
               ],
             ),
           );
@@ -624,7 +568,6 @@ class _MobileWakeViewState extends State<MobileWakeView>
           children: [
             targetCard,
             Expanded(child: Center(child: powerRing)),
-            statusPill,
           ],
         );
       },
