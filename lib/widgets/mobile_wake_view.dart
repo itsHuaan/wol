@@ -116,7 +116,9 @@ class _MobileWakeViewState extends State<MobileWakeView>
     final selectedId = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+      showDragHandle: true,
+      clipBehavior: Clip.antiAlias,
       builder: (sheetContext) {
         final colors = sheetContext.oneUi;
         final maxSheetHeight = MediaQuery.sizeOf(sheetContext).height * 0.68;
@@ -125,86 +127,64 @@ class _MobileWakeViewState extends State<MobileWakeView>
           top: false,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxSheetHeight),
-            child: Container(
-              decoration: BoxDecoration(
-                color: colors.surfaceElevated,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(OneUiRadius.dialog),
-                ),
-                border: colors.isDark
-                    ? Border(top: BorderSide(color: colors.border))
-                    : null,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 10),
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: colors.textTertiary.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(OneUiRadius.pill),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 16, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Target device',
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
+                          ),
+                        ),
                       ),
-                    ),
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.of(sheetContext).pop(),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 14, 16, 10),
-                    child: Row(
+                ),
+                Divider(height: 1, thickness: 1, color: colors.divider),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: Text(
-                            'Target device',
-                            style: TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w600,
-                              color: colors.textPrimary,
+                        for (var i = 0; i < widget.devices.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                              height: 1,
+                              thickness: 1,
+                              indent: 58,
+                              endIndent: 12,
+                              color: colors.divider,
                             ),
+                          _SheetDeviceOption(
+                            device: widget.devices[i],
+                            selected: widget.devices[i].id == current.id,
+                            onTap: () =>
+                                Navigator.of(sheetContext)
+                                    .pop(widget.devices[i].id),
                           ),
-                        ),
-                        IconButton(
-                          tooltip: 'Close',
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                          icon: Icon(
-                            Icons.close_rounded,
-                            color: colors.textSecondary,
-                          ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
-                  Divider(height: 1, thickness: 1, color: colors.divider),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < widget.devices.length; i++) ...[
-                            if (i > 0)
-                              Divider(
-                                height: 1,
-                                thickness: 1,
-                                indent: 58,
-                                endIndent: 12,
-                                color: colors.divider,
-                              ),
-                            _SheetDeviceOption(
-                              device: widget.devices[i],
-                              selected: widget.devices[i].id == current.id,
-                              onTap: () =>
-                                  Navigator.of(sheetContext)
-                                      .pop(widget.devices[i].id),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );
@@ -529,56 +509,37 @@ class _MobileWakeViewState extends State<MobileWakeView>
                           ),
                         ),
                       ),
-                  Semantics(
-                    button: true,
-                    label: 'Wake ${device.name}',
-                    child: Material(
-                      color: Colors.transparent,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: isTransmitting || isSent
-                            ? null
-                            : _wakeSelectedDevice,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 260),
-                          width: wakeButtonSize,
-                          height: wakeButtonSize,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colors.surface,
-                            border: Border.all(
-                              color: isTransmitting || isSent
-                                  ? colors.success
-                                  : colors.primary.withValues(alpha: 0.45),
-                              width: 4,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(
-                                  alpha: isTransmitting || isSent ? 0.28 : 0.12,
-                                ),
-                                blurRadius: isTransmitting || isSent ? 32 : 20,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: Container(
-                            margin: EdgeInsets.all(isShortWindow ? 6 : 10),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: isTransmitting || isSent
-                                  ? colors.successSoft
-                                  : colors.primarySoft,
-                            ),
-                            child: Icon(
-                              isSent
-                                  ? Icons.check_rounded
-                                  : Icons.power_settings_new,
-                              size: wakeButtonSize * 0.36,
-                              color: accent,
-                            ),
-                          ),
+                  Tooltip(
+                    message: 'Wake ${device.name}',
+                    child: FilledButton(
+                      onPressed: isTransmitting || isSent
+                          ? null
+                          : _wakeSelectedDevice,
+                      style: FilledButton.styleFrom(
+                        minimumSize: Size.square(wakeButtonSize),
+                        fixedSize: Size.square(wakeButtonSize),
+                        padding: EdgeInsets.zero,
+                        shape: const CircleBorder(),
+                        backgroundColor: accent,
+                        foregroundColor: colors.isDark
+                            ? Colors.black
+                            : Colors.white,
+                        disabledBackgroundColor: accent,
+                        disabledForegroundColor: colors.isDark
+                            ? Colors.black
+                            : Colors.white,
+                        elevation: isTransmitting || isSent ? 3 : 1,
+                      ),
+                      child: AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        child: Icon(
+                          isSent
+                              ? Icons.check_rounded
+                              : Icons.power_settings_new,
+                          key: ValueKey(isSent),
+                          size: wakeButtonSize * 0.36,
                         ),
                       ),
                     ),

@@ -1,5 +1,3 @@
-import 'dart:ui' show SemanticsRole;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
@@ -16,91 +14,16 @@ enum OneUiNavDestination {
   final IconData selectedIcon;
 }
 
-/// Popup menu row with a rounded hover and focus surface.
-class OneUiPopupMenuItem<T> extends PopupMenuItem<T> {
-  const OneUiPopupMenuItem({
-    super.key,
-    super.value,
-    super.onTap,
-    super.enabled,
-    super.height,
-    super.padding,
-    super.textStyle,
-    super.labelTextStyle,
-    super.mouseCursor,
-    required super.child,
-  });
+/// Backwards-compatible name for Flutter's Material 3 popup menu item.
+typedef OneUiPopupMenuItem<T> = PopupMenuItem<T>;
 
-  @override
-  PopupMenuItemState<T, PopupMenuItem<T>> createState() =>
-      _OneUiPopupMenuItemState<T>();
+/// Keeps the existing route API while using Flutter's platform-aware motion.
+class OneUiPageRoute<T> extends MaterialPageRoute<T> {
+  OneUiPageRoute({required super.builder, super.settings});
 }
 
-class _OneUiPopupMenuItemState<T>
-    extends PopupMenuItemState<T, PopupMenuItem<T>> {
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final padding =
-        widget.padding ??
-        EdgeInsets.symmetric(horizontal: theme.useMaterial3 ? 12 : 16);
-    return MergeSemantics(
-      child: Semantics(
-        role: SemanticsRole.menuItem,
-        button: true,
-        enabled: widget.enabled,
-        child: InkWell(
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
-          onTap: widget.enabled ? handleTap : null,
-          canRequestFocus: widget.enabled,
-          mouseCursor: widget.mouseCursor,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: widget.height),
-            child: Padding(padding: padding, child: widget.child),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Restrained One UI-inspired route transition: subtle slide+fade on narrow
-/// screens, calm fade on wider desktop/tablet screens.
-class OneUiPageRoute<T> extends PageRouteBuilder<T> {
-  OneUiPageRoute({required WidgetBuilder builder, super.settings})
-    : super(
-        transitionDuration: const Duration(milliseconds: 240),
-        reverseTransitionDuration: const Duration(milliseconds: 200),
-        pageBuilder: (context, _, _) => builder(context),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          if (MediaQuery.disableAnimationsOf(context)) return child;
-
-          final width = MediaQuery.sizeOf(context).width;
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-            reverseCurve: Curves.easeInCubic,
-          );
-
-          if (width >= OneUiBreakpoints.tablet) {
-            return FadeTransition(opacity: curved, child: child);
-          }
-
-          final offset = Tween<Offset>(
-            begin: const Offset(0.06, 0),
-            end: Offset.zero,
-          ).animate(curved);
-
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(position: offset, child: child),
-          );
-        },
-      );
-}
-
-/// Responsive navigation chrome hosting the existing destinations
-/// (`Devices`, `Settings`) without inventing artificial routes.
+/// Responsive Material navigation for the existing `Devices` and `Settings`
+/// destinations.
 ///
 /// - Mobile (`< 680px`): optional bottom navigation bar for thumb reach.
 /// - Tablet (`680–1023px`): compact left navigation rail.
@@ -125,35 +48,82 @@ class OneUiNavShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final height = constraints.maxHeight;
-        final isTablet = width >= OneUiBreakpoints.tablet;
-        final isDesktop = width >= OneUiBreakpoints.desktop;
+        final isTablet = constraints.maxWidth >= OneUiBreakpoints.tablet;
+        final isDesktop = constraints.maxWidth >= OneUiBreakpoints.desktop;
         final showBottomBar =
             !isTablet &&
             showMobileBottomNav &&
-            height >= OneUiBreakpoints.ultraShortWindow;
-
-        if (isDesktop) {
-          return Row(
-            children: [
-              _OneUiSidebar(
-                currentDestination: currentDestination,
-                onDestinationSelected: onDestinationSelected,
-                footer: sidebarFooter,
-              ),
-              Expanded(child: child),
-            ],
-          );
-        }
+            constraints.maxHeight >= OneUiBreakpoints.ultraShortWindow;
 
         if (isTablet) {
           return Row(
             children: [
-              _OneUiRail(
-                currentDestination: currentDestination,
-                onDestinationSelected: onDestinationSelected,
+              NavigationRail(
+                extended: isDesktop,
+                labelType: isDesktop ? null : NavigationRailLabelType.all,
+                groupAlignment: -1,
+                leading: SizedBox(
+                  width: isDesktop ? 232 : 80,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      isDesktop ? 12 : 10,
+                      16,
+                      isDesktop ? 12 : 10,
+                      24,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.max,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.power_settings_new,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
+                        ),
+                        if (isDesktop) ...[
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'WOL',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                                Text(
+                                  'Wake-on-LAN',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                trailing: sidebarFooter,
+                trailingAtBottom: sidebarFooter != null,
+                destinations: [
+                  for (final destination in OneUiNavDestination.values)
+                    NavigationRailDestination(
+                      icon: Icon(destination.icon),
+                      selectedIcon: Icon(destination.selectedIcon),
+                      label: Text(destination.label),
+                    ),
+                ],
+                selectedIndex: currentDestination.index,
+                onDestinationSelected: (index) =>
+                    onDestinationSelected(OneUiNavDestination.values[index]),
               ),
+              const VerticalDivider(width: 1, thickness: 1),
               Expanded(child: child),
             ],
           );
@@ -163,9 +133,18 @@ class OneUiNavShell extends StatelessWidget {
           children: [
             Expanded(child: child),
             if (showBottomBar)
-              _OneUiBottomNavBar(
-                currentDestination: currentDestination,
-                onDestinationSelected: onDestinationSelected,
+              NavigationBar(
+                selectedIndex: currentDestination.index,
+                onDestinationSelected: (index) =>
+                    onDestinationSelected(OneUiNavDestination.values[index]),
+                destinations: [
+                  for (final destination in OneUiNavDestination.values)
+                    NavigationDestination(
+                      icon: Icon(destination.icon),
+                      selectedIcon: Icon(destination.selectedIcon),
+                      label: destination.label,
+                    ),
+                ],
               ),
           ],
         );
@@ -174,317 +153,7 @@ class OneUiNavShell extends StatelessWidget {
   }
 }
 
-class _OneUiBrandMark extends StatelessWidget {
-  const _OneUiBrandMark({this.compact = false});
-
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.oneUi;
-    final mark = Container(
-      width: compact ? 36 : 38,
-      height: compact ? 36 : 38,
-      decoration: BoxDecoration(
-        color: colors.primary,
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Icon(Icons.power_settings_new, size: 20, color: colors.onPrimary),
-    );
-
-    if (compact) return mark;
-
-    return Row(
-      children: [
-        mark,
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'WOL',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.4,
-                  color: colors.textPrimary,
-                ),
-              ),
-              Text(
-                'Wake-on-LAN',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: colors.textTertiary),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _OneUiSidebar extends StatelessWidget {
-  const _OneUiSidebar({
-    required this.currentDestination,
-    required this.onDestinationSelected,
-    this.footer,
-  });
-
-  final OneUiNavDestination currentDestination;
-  final ValueChanged<OneUiNavDestination> onDestinationSelected;
-  final Widget? footer;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.oneUi;
-    return Container(
-      width: 228,
-      decoration: BoxDecoration(
-        color: colors.chrome,
-        border: Border(right: BorderSide(color: colors.divider)),
-      ),
-      child: SafeArea(
-        right: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 22, 14, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 10),
-                child: _OneUiBrandMark(),
-              ),
-              const SizedBox(height: 28),
-              for (final dest in OneUiNavDestination.values) ...[
-                _SidebarNavTile(
-                  destination: dest,
-                  selected: dest == currentDestination,
-                  onTap: () => onDestinationSelected(dest),
-                ),
-                const SizedBox(height: 4),
-              ],
-              const Spacer(),
-              ?footer,
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SidebarNavTile extends StatelessWidget {
-  const _SidebarNavTile({
-    required this.destination,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final OneUiNavDestination destination;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.oneUi;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: destination.label,
-      child: Material(
-        color: selected ? colors.primarySoft : Colors.transparent,
-        borderRadius: BorderRadius.circular(OneUiRadius.pill),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(OneUiRadius.pill),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                Icon(
-                  selected ? destination.selectedIcon : destination.icon,
-                  size: 21,
-                  color: selected ? colors.primary : colors.textSecondary,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    destination.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? colors.primary : colors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _OneUiRail extends StatelessWidget {
-  const _OneUiRail({
-    required this.currentDestination,
-    required this.onDestinationSelected,
-  });
-
-  final OneUiNavDestination currentDestination;
-  final ValueChanged<OneUiNavDestination> onDestinationSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.oneUi;
-    return Container(
-      width: 82,
-      decoration: BoxDecoration(
-        color: colors.chrome,
-        border: Border(right: BorderSide(color: colors.divider)),
-      ),
-      child: SafeArea(
-        right: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
-          child: Column(
-            children: [
-              const _OneUiBrandMark(compact: true),
-              const SizedBox(height: 24),
-              for (final dest in OneUiNavDestination.values) ...[
-                _CompactNavItem(
-                  destination: dest,
-                  selected: dest == currentDestination,
-                  onTap: () => onDestinationSelected(dest),
-                ),
-                const SizedBox(height: 8),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _OneUiBottomNavBar extends StatelessWidget {
-  const _OneUiBottomNavBar({
-    required this.currentDestination,
-    required this.onDestinationSelected,
-  });
-
-  final OneUiNavDestination currentDestination;
-  final ValueChanged<OneUiNavDestination> onDestinationSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.oneUi;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.chrome,
-        border: Border(top: BorderSide(color: colors.divider)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Row(
-            children: [
-              for (final dest in OneUiNavDestination.values)
-                Expanded(
-                  child: _CompactNavItem(
-                    destination: dest,
-                    selected: dest == currentDestination,
-                    onTap: () => onDestinationSelected(dest),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CompactNavItem extends StatelessWidget {
-  const _CompactNavItem({
-    required this.destination,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final OneUiNavDestination destination;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.oneUi;
-    final activeColor = selected ? colors.primary : colors.textSecondary;
-
-    return Tooltip(
-      message: destination.label,
-      waitDuration: const Duration(milliseconds: 500),
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: destination.label,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected ? colors.primarySoft : Colors.transparent,
-                      borderRadius: BorderRadius.circular(OneUiRadius.pill),
-                    ),
-                    child: Icon(
-                      selected ? destination.selectedIcon : destination.icon,
-                      size: 21,
-                      color: activeColor,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    destination.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: activeColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Top viewing-area header for dedicated One UI pages (`Add/Edit Device`,
+/// Top viewing-area header for secondary pages (`Add/Edit Device`,
 /// `Discover`, `Settings`) with back navigation, large clear title, and
 /// optional subtitle/eyebrow/trailing action.
 class OneUiPageHeader extends StatelessWidget {
@@ -576,8 +245,8 @@ class OneUiPageHeader extends StatelessWidget {
   }
 }
 
-/// Pinned collapsible One UI viewing-area header + width-constrained scrollable
-/// body so back navigation and key actions stay accessible while scrolled.
+/// Pinned collapsible page header and width-constrained body. Back navigation
+/// and key actions stay accessible while the content is scrolled.
 class OneUiCollapsibleBody extends StatefulWidget {
   const OneUiCollapsibleBody({
     super.key,
@@ -822,7 +491,7 @@ class _BackIconButton extends StatelessWidget {
   }
 }
 
-/// Primary One UI rounded surface card (`24px` radius).
+/// Material card with the existing app spacing and optional tap action.
 class OneUiCard extends StatelessWidget {
   const OneUiCard({
     super.key,
@@ -847,30 +516,26 @@ class OneUiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.oneUi;
     final effectiveColor = color ?? colors.surface;
-    final effectiveBorder =
-        borderColor ?? (colors.isDark ? colors.border : Colors.transparent);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
-      side: BorderSide(color: effectiveBorder),
+      side: borderColor == null
+          ? BorderSide.none
+          : BorderSide(color: borderColor!),
     );
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: colors.cardShadow,
-      ),
-      child: Material(
-        color: effectiveColor,
-        shape: shape,
-        clipBehavior: clipBehavior,
-        child: onTap == null
-            ? Padding(padding: padding, child: child)
-            : InkWell(
-                onTap: onTap,
-                customBorder: shape,
-                child: Padding(padding: padding, child: child),
-              ),
-      ),
+    return Card(
+      margin: EdgeInsets.zero,
+      color: effectiveColor,
+      elevation: 1,
+      shape: shape,
+      clipBehavior: clipBehavior,
+      child: onTap == null
+          ? Padding(padding: padding, child: child)
+          : InkWell(
+              onTap: onTap,
+              customBorder: shape,
+              child: Padding(padding: padding, child: child),
+            ),
     );
   }
 }
@@ -965,7 +630,7 @@ class OneUiSectionHeader extends StatelessWidget {
   }
 }
 
-/// Comfortable One UI list row with >= 56px touch target.
+/// Material list tile with a comfortable touch target.
 class OneUiListRow extends StatelessWidget {
   const OneUiListRow({
     super.key,
@@ -991,61 +656,18 @@ class OneUiListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.oneUi;
-    final content = Padding(
-      padding: padding,
-      child: Row(
-        children: [
-          if (leadingIcon != null) ...[
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: leadingIconBg ?? colors.primarySoft,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Icon(
-                leadingIcon,
-                size: 20,
-                color: leadingIconColor ?? colors.primary,
-              ),
-            ),
-            const SizedBox(width: 14),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: colors.textPrimary,
-                    height: 1.3,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle!,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: colors.textSecondary,
-                      height: 1.35,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
-        ],
-      ),
+    return ListTile(
+      leading: leadingIcon == null
+          ? null
+          : Icon(leadingIcon, color: leadingIconColor ?? colors.primary),
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      trailing: trailing,
+      onTap: onTap,
+      contentPadding: padding,
+      minVerticalPadding: 12,
+      minTileHeight: 56,
     );
-
-    if (onTap == null) return content;
-    return InkWell(onTap: onTap, child: content);
   }
 }
 
@@ -1072,13 +694,8 @@ class OneUiBadge extends StatelessWidget {
     final bg =
         backgroundColor ?? fg.withValues(alpha: colors.isDark ? 0.16 : 0.12);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(OneUiRadius.pill),
-      ),
-      child: Text(
+    return Chip(
+      label: Text(
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -1089,6 +706,13 @@ class OneUiBadge extends StatelessWidget {
                 color: fg,
               )
             : TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
+      ),
+      backgroundColor: bg,
+      side: BorderSide.none,
+      visualDensity: VisualDensity.compact,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(OneUiRadius.chip),
       ),
     );
   }
@@ -1113,34 +737,35 @@ class OneUiInfoBanner extends StatelessWidget {
     final accent = isError ? colors.danger : colors.primary;
     final bg = isError ? colors.dangerSoft : colors.primarySoft;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(OneUiRadius.control),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 19, color: accent),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontSize: 13,
-                color: isError ? colors.danger : colors.textPrimary,
-                height: 1.4,
+    return Card(
+      color: bg,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 19, color: accent),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: isError ? colors.danger : colors.textPrimary,
+                  height: 1.4,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Authentic One UI pill toggle switch with semantic state.
+/// Material 3 switch with an explicit accessible label.
 class OneUiSwitch extends StatelessWidget {
   const OneUiSwitch({
     super.key,
@@ -1155,43 +780,11 @@ class OneUiSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
-    return Semantics(
-      toggled: value,
-      label: semanticsLabel,
-      child: GestureDetector(
-        onTap: () => onChanged(!value),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          width: 48,
-          height: 28,
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: value ? colors.primary : colors.switchTrackOff,
-            borderRadius: BorderRadius.circular(OneUiRadius.pill),
-          ),
-          child: AnimatedAlign(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-            child: Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                color: colors.switchThumb,
-                shape: BoxShape.circle,
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x33000000),
-                    blurRadius: 3,
-                    offset: Offset(0, 1),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+    return MergeSemantics(
+      child: Semantics(
+        label: semanticsLabel,
+        toggled: value,
+        child: Switch(value: value, onChanged: onChanged),
       ),
     );
   }
@@ -1210,7 +803,7 @@ class OneUiSegmentOption<T> {
   final IconData? icon;
 }
 
-/// Smooth animated pill segmented control matching One UI profile selectors.
+/// Material 3 segmented selection control.
 class OneUiSegmentedControl<T> extends StatelessWidget {
   const OneUiSegmentedControl({
     super.key,
@@ -1227,109 +820,30 @@ class OneUiSegmentedControl<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: colors.surfaceVariant,
-        borderRadius: BorderRadius.circular(OneUiRadius.pill),
-      ),
-      child: Row(
-        children: [
+    return SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<T>(
+        segments: [
           for (final option in options)
-            Expanded(
-              child: _SegmentItem(
-                label: option.label,
-                icon: option.icon,
-                selected: option.value == value,
-                enabled: enabled,
-                onTap: enabled ? () => onChanged(option.value) : null,
-              ),
+            ButtonSegment<T>(
+              value: option.value,
+              label: Text(option.label),
+              icon: option.icon == null ? null : Icon(option.icon),
             ),
         ],
+        selected: {value},
+        showSelectedIcon: false,
+        onSelectionChanged: enabled
+            ? (selection) {
+                if (selection.isNotEmpty) onChanged(selection.first);
+              }
+            : null,
       ),
     );
   }
 }
 
-class _SegmentItem extends StatelessWidget {
-  const _SegmentItem({
-    required this.label,
-    this.icon,
-    required this.selected,
-    required this.enabled,
-    this.onTap,
-  });
-
-  final String label;
-  final IconData? icon;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.oneUi;
-    return Semantics(
-      button: true,
-      selected: selected,
-      enabled: enabled,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(OneUiRadius.pill),
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            constraints: const BoxConstraints(minHeight: 40),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? colors.surfaceElevated : Colors.transparent,
-              borderRadius: BorderRadius.circular(OneUiRadius.pill),
-              boxShadow: selected && !colors.isDark
-                  ? [
-                      BoxShadow(
-                        color: colors.shadow,
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 16,
-                    color: selected ? colors.primary : colors.textSecondary,
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? colors.primary : colors.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Sticky thumb-reachable bottom action bar for form and settings pages.
+/// Sticky bottom app bar for form and settings actions.
 class OneUiBottomActionBar extends StatelessWidget {
   const OneUiBottomActionBar({
     super.key,
@@ -1346,12 +860,11 @@ class OneUiBottomActionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.oneUi;
     final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: colors.chrome,
-        border: Border(top: BorderSide(color: colors.divider)),
-      ),
+    return BottomAppBar(
+      color: colors.chrome,
+      surfaceTintColor: Theme.of(context).colorScheme.surfaceTint,
+      elevation: 2,
+      padding: EdgeInsets.zero,
       child: SafeArea(
         top: false,
         child: Padding(

@@ -24,7 +24,7 @@ abstract final class AppColors {
   static const Color alarm400 = Color(0xFFF26B6F);
 }
 
-/// Breakpoints governing responsive One UI navigation and layout density.
+/// Breakpoints governing responsive navigation and layout density.
 abstract final class OneUiBreakpoints {
   static const double compact = 480;
   static const double tablet = 680;
@@ -34,7 +34,7 @@ abstract final class OneUiBreakpoints {
   static const double ultraShortWindow = 380;
 }
 
-/// Spacing scale tuned for spacious One UI rhythm and comfortable touch zones.
+/// Shared spacing values for clear hierarchy and comfortable touch zones.
 abstract final class OneUiSpacing {
   static const double xxs = 4;
   static const double xs = 8;
@@ -48,19 +48,19 @@ abstract final class OneUiSpacing {
   static const double discoverMaxWidth = 860;
 }
 
-/// Rounded surface radii characteristic of Samsung One UI.
+/// Shared shape sizes used by app content around Material components.
 abstract final class OneUiRadius {
   static const double badge = 10;
-  static const double chip = 14;
-  static const double input = 16;
-  static const double control = 18;
-  static const double card = 24;
+  static const double chip = 8;
+  static const double input = 12;
+  static const double control = 12;
+  static const double card = 12;
   static const double dialog = 28;
-  static const double panel = 28;
+  static const double panel = 16;
   static const double pill = 999;
 }
 
-/// Theme-aware color tokens for Samsung One UI light and dark appearances.
+/// Theme-aware colors retained for the app's custom content and status cues.
 @immutable
 class OneUiColors extends ThemeExtension<OneUiColors> {
   const OneUiColors({
@@ -114,55 +114,43 @@ class OneUiColors extends ThemeExtension<OneUiColors> {
   bool get isDark =>
       ThemeData.estimateBrightnessForColor(canvas) == Brightness.dark;
 
-  static const OneUiColors light = OneUiColors(
-    canvas: Color(0xFFF2F3F7),
-    surface: Color(0xFFFFFFFF),
-    surfaceVariant: Color(0xFFEAECEF),
-    surfaceElevated: Color(0xFFFFFFFF),
-    chrome: Color(0xFFF2F3F7),
-    divider: Color(0xFFE2E4EA),
-    border: Color(0xFFDADDE5),
-    primary: Color(0xFF0381FE),
-    onPrimary: Color(0xFFFFFFFF),
-    primarySoft: Color(0x1A0381FE),
-    success: Color(0xFF159B63),
-    successSoft: Color(0x1A159B63),
-    danger: Color(0xFFD9383A),
-    dangerSoft: Color(0x1AD9383A),
-    textPrimary: Color(0xFF141519),
-    textSecondary: Color(0xFF565963),
-    textTertiary: Color(0xFF777B86),
-    shadow: Color(0x12000000),
-    backdrop: Color(0x66000000),
-    ripple: Color(0x140381FE),
-    switchTrackOff: Color(0xFFC5C9D3),
-    switchThumb: Color(0xFFFFFFFF),
+  static ColorScheme scheme(Brightness brightness) => ColorScheme.fromSeed(
+    seedColor: const Color(0xFF386A9A),
+    brightness: brightness,
   );
 
-  static const OneUiColors dark = OneUiColors(
-    canvas: Color(0xFF010101),
-    surface: Color(0xFF17171A),
-    surfaceVariant: Color(0xFF232328),
-    surfaceElevated: Color(0xFF1F1F24),
-    chrome: Color(0xFF0B0B0D),
-    divider: Color(0xFF2B2B31),
-    border: Color(0xFF2F2F36),
-    primary: Color(0xFF3E91FF),
-    onPrimary: Color(0xFFFFFFFF),
-    primarySoft: Color(0x263E91FF),
-    success: Color(0xFF2ED48A),
-    successSoft: Color(0x222ED48A),
-    danger: Color(0xFFF25C5E),
-    dangerSoft: Color(0x24F25C5E),
-    textPrimary: Color(0xFFFAFAFC),
-    textSecondary: Color(0xFFA7A9B2),
-    textTertiary: Color(0xFF7F828E),
-    shadow: Color(0x55000000),
-    backdrop: Color(0x99000000),
-    ripple: Color(0x223E91FF),
-    switchTrackOff: Color(0xFF474852),
-    switchThumb: Color(0xFFFAFAFC),
-  );
+  factory OneUiColors.fromScheme(ColorScheme scheme) {
+    final isDark = scheme.brightness == Brightness.dark;
+    return OneUiColors(
+      canvas: scheme.surface,
+      surface: scheme.surfaceContainerLow,
+      surfaceVariant: scheme.surfaceContainerHighest,
+      surfaceElevated: scheme.surfaceContainerHigh,
+      chrome: scheme.surfaceContainer,
+      divider: scheme.outlineVariant,
+      border: scheme.outlineVariant,
+      primary: scheme.primary,
+      onPrimary: scheme.onPrimary,
+      primarySoft: scheme.primaryContainer,
+      success: isDark ? const Color(0xFF8FD99D) : const Color(0xFF176B35),
+      successSoft: isDark ? const Color(0xFF174D2B) : const Color(0xFFD7F2DC),
+      danger: scheme.error,
+      dangerSoft: scheme.errorContainer,
+      textPrimary: scheme.onSurface,
+      textSecondary: scheme.onSurfaceVariant,
+      textTertiary: scheme.onSurfaceVariant.withValues(alpha: 0.78),
+      shadow: Colors.black.withValues(alpha: isDark ? 0.3 : 0.12),
+      backdrop: Colors.black.withValues(alpha: isDark ? 0.6 : 0.32),
+      ripple: scheme.primary.withValues(alpha: isDark ? 0.16 : 0.12),
+      switchTrackOff: scheme.surfaceContainerHighest,
+      switchThumb: scheme.outline,
+    );
+  }
+
+  static OneUiColors get light =>
+      OneUiColors.fromScheme(scheme(Brightness.light));
+  static OneUiColors get dark =>
+      OneUiColors.fromScheme(scheme(Brightness.dark));
 
   List<BoxShadow> get cardShadow => isDark
       ? const []
@@ -277,22 +265,18 @@ abstract final class AppTypography {
   );
 
   static TextStyle sectionLabel(BuildContext context) {
-    return TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.25,
+    return Theme.of(context).textTheme.titleSmall!.copyWith(
       color: context.oneUi.textSecondary,
-      height: 1.3,
+      fontWeight: FontWeight.w600,
     );
   }
 
   static TextStyle pageTitle(BuildContext context, {bool compact = false}) {
-    return TextStyle(
+    return Theme.of(context).textTheme.headlineMedium!.copyWith(
       fontSize: compact ? 26 : 32,
       fontWeight: FontWeight.w600,
-      letterSpacing: -0.6,
+      letterSpacing: -0.4,
       color: context.oneUi.textPrimary,
-      height: 1.15,
     );
   }
 
@@ -332,102 +316,179 @@ abstract final class AppTypography {
 }
 
 abstract final class AppTheme {
-  static ThemeData light() => _buildTheme(Brightness.light, OneUiColors.light);
+  static ThemeData light() => _buildTheme(Brightness.light);
 
-  static ThemeData dark() => _buildTheme(Brightness.dark, OneUiColors.dark);
+  static ThemeData dark() => _buildTheme(Brightness.dark);
 
-  static ThemeData _buildTheme(Brightness brightness, OneUiColors tokens) {
+  static ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
-    final colorScheme = ColorScheme(
-      brightness: brightness,
-      primary: tokens.primary,
-      onPrimary: tokens.onPrimary,
-      secondary: tokens.surfaceVariant,
-      onSecondary: tokens.textPrimary,
-      error: tokens.danger,
-      onError: Colors.white,
-      surface: tokens.surface,
-      onSurface: tokens.textPrimary,
+    final colorScheme = OneUiColors.scheme(brightness);
+    final tokens = OneUiColors.fromScheme(colorScheme);
+    final baseTextTheme = ThemeData(
+      useMaterial3: true,
+      colorScheme: colorScheme,
+    ).textTheme;
+    final textTheme = baseTextTheme
+        .apply(bodyColor: tokens.textPrimary, displayColor: tokens.textPrimary)
+        .copyWith(
+          headlineMedium: baseTextTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.25,
+          ),
+          titleLarge: baseTextTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+          titleMedium: baseTextTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        );
+    final controlShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(OneUiRadius.control),
     );
-
-    final baseTextTheme = isDark
-        ? ThemeData.dark(useMaterial3: true).textTheme
-        : ThemeData.light(useMaterial3: true).textTheme;
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(OneUiRadius.input),
+      borderSide: BorderSide(color: colorScheme.outlineVariant),
+    );
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: tokens.canvas,
-      canvasColor: tokens.surface,
+      scaffoldBackgroundColor: colorScheme.surface,
+      canvasColor: colorScheme.surface,
       dividerColor: tokens.divider,
       splashColor: tokens.ripple,
       highlightColor: tokens.ripple.withValues(alpha: 0.08),
       extensions: [tokens],
-      textTheme: baseTextTheme.apply(
-        bodyColor: tokens.textPrimary,
-        displayColor: tokens.textPrimary,
-      ),
+      textTheme: textTheme,
       iconTheme: IconThemeData(color: tokens.textSecondary, size: 22),
       appBarTheme: AppBarTheme(
-        backgroundColor: tokens.canvas,
+        backgroundColor: colorScheme.surface,
         foregroundColor: tokens.textPrimary,
-        surfaceTintColor: Colors.transparent,
+        surfaceTintColor: colorScheme.surfaceTint,
         elevation: 0,
-        scrolledUnderElevation: 0,
+        scrolledUnderElevation: 1,
         centerTitle: false,
-        titleTextStyle: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
+        titleTextStyle: baseTextTheme.titleLarge?.copyWith(
           color: tokens.textPrimary,
-          letterSpacing: -0.2,
+          fontWeight: FontWeight.w600,
         ),
       ),
       cardTheme: CardThemeData(
-        color: tokens.surface,
-        elevation: 0,
+        color: colorScheme.surfaceContainerLow,
+        surfaceTintColor: colorScheme.surfaceTint,
+        elevation: 1,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(OneUiRadius.card),
-          side: isDark ? BorderSide(color: tokens.border) : BorderSide.none,
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: tokens.surfaceElevated,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
+        backgroundColor: colorScheme.surfaceContainerHigh,
+        surfaceTintColor: colorScheme.surfaceTint,
+        elevation: 6,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(OneUiRadius.dialog),
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: tokens.surfaceElevated,
-        surfaceTintColor: Colors.transparent,
-        elevation: isDark ? 8 : 10,
+        color: colorScheme.surfaceContainer,
+        surfaceTintColor: colorScheme.surfaceTint,
+        elevation: 3,
         shadowColor: tokens.shadow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: isDark ? BorderSide(color: tokens.border) : BorderSide.none,
+          borderRadius: BorderRadius.circular(OneUiRadius.control),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 80,
+        backgroundColor: colorScheme.surfaceContainer,
+        elevation: 0,
+        indicatorColor: colorScheme.secondaryContainer,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: colorScheme.surface,
+        elevation: 0,
+        useIndicator: true,
+        indicatorColor: colorScheme.secondaryContainer,
+        minWidth: 80,
+        minExtendedWidth: 232,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: controlShape,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: controlShape,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          shape: controlShape,
+        ),
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: colorScheme.surfaceContainerHighest,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
+        border: fieldBorder,
+        enabledBorder: fieldBorder,
+        focusedBorder: fieldBorder.copyWith(
+          borderSide: BorderSide(color: colorScheme.primary, width: 2),
+        ),
+        errorBorder: fieldBorder.copyWith(
+          borderSide: BorderSide(color: colorScheme.error),
+        ),
+        focusedErrorBorder: fieldBorder.copyWith(
+          borderSide: BorderSide(color: colorScheme.error, width: 2),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: WidgetStateProperty.all(const Size(48, 40)),
+          shape: WidgetStateProperty.all(controlShape),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: colorScheme.surfaceContainerLow,
+        surfaceTintColor: colorScheme.surfaceTint,
+        elevation: 4,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(OneUiRadius.dialog),
+          ),
         ),
       ),
       dividerTheme: DividerThemeData(
-        color: tokens.divider,
+        color: colorScheme.outlineVariant,
         thickness: 1,
         space: 1,
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF2C2C33) : const Color(0xFF1F2128),
-          borderRadius: BorderRadius.circular(12),
+          color: colorScheme.inverseSurface,
+          borderRadius: BorderRadius.circular(OneUiRadius.control),
         ),
-        textStyle: const TextStyle(
-          color: Colors.white,
+        textStyle: TextStyle(
+          color: colorScheme.onInverseSurface,
           fontSize: 12,
           fontWeight: FontWeight.w500,
         ),
       ),
       textSelectionTheme: TextSelectionThemeData(
-        selectionColor: tokens.primary.withValues(alpha: 0.28),
+        selectionColor: colorScheme.primary.withValues(alpha: 0.28),
         cursorColor: tokens.primary,
         selectionHandleColor: tokens.primary,
       ),

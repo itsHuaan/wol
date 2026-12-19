@@ -6,8 +6,8 @@ enum WolButtonVariant { primary, secondary, destructive, ghost }
 
 enum WolButtonSize { normal, sm, lg, icon }
 
-/// Pill-shaped One UI button preserving the existing [WolButton] contract.
-class WolButton extends StatefulWidget {
+/// Adapts existing button calls to Flutter's Material 3 button components.
+class WolButton extends StatelessWidget {
   const WolButton({
     super.key,
     required this.onPressed,
@@ -30,148 +30,118 @@ class WolButton extends StatefulWidget {
   final bool expand;
 
   @override
-  State<WolButton> createState() => _WolButtonState();
-}
-
-class _WolButtonState extends State<WolButton> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final colors = context.oneUi;
-    final isDisabled =
-        widget.disabled || widget.isLoading || widget.onPressed == null;
-
-    final (bg, hoverBg, fg, border) = switch (widget.variant) {
-      WolButtonVariant.primary => (
-        colors.primary,
-        colors.isDark ? const Color(0xFF569FFF) : const Color(0xFF0070E0),
-        colors.onPrimary,
-        null,
-      ),
-      WolButtonVariant.secondary => (
-        colors.surfaceVariant,
-        colors.isDark ? const Color(0xFF2E2E35) : const Color(0xFFDFE2E8),
-        colors.textPrimary,
-        null,
-      ),
-      WolButtonVariant.destructive => (
-        colors.danger,
-        colors.isDark ? const Color(0xFFFF7274) : const Color(0xFFC42B2E),
-        Colors.white,
-        null,
-      ),
-      WolButtonVariant.ghost => (
-        Colors.transparent,
-        colors.surfaceVariant.withValues(alpha: 0.75),
-        colors.textSecondary,
-        null,
-      ),
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDisabled = disabled || isLoading || this.onPressed == null;
+    final height = switch (size) {
+      WolButtonSize.normal => 48.0,
+      WolButtonSize.sm => 48.0,
+      WolButtonSize.lg => 56.0,
+      WolButtonSize.icon => 48.0,
     };
-
-    final (height, width, padding, fontSize) = switch (widget.size) {
-      WolButtonSize.normal => (
-        44.0,
-        null,
-        const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        14.0,
-      ),
-      WolButtonSize.sm => (
-        36.0,
-        null,
-        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        13.0,
-      ),
-      WolButtonSize.lg => (
-        52.0,
-        null,
-        const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
-        15.0,
-      ),
-      WolButtonSize.icon => (44.0, 44.0, EdgeInsets.zero, 14.0),
-    };
-
-    final effectiveBg = _hovered && !isDisabled ? hoverBg : bg;
-    final effectiveFg =
-        widget.variant == WolButtonVariant.ghost && _hovered && !isDisabled
-        ? colors.textPrimary
-        : fg;
-    final fontWeight =
-        widget.variant == WolButtonVariant.primary ||
-            widget.variant == WolButtonVariant.destructive
-        ? FontWeight.w600
-        : FontWeight.w500;
-
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(OneUiRadius.pill),
-      side: border ?? BorderSide.none,
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(OneUiRadius.control),
     );
-
-    Widget button = MouseRegion(
-      cursor: isDisabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 150),
-        opacity: isDisabled ? 0.5 : 1.0,
-        child: SizedBox(
-          height: height,
-          width: widget.expand ? double.infinity : width,
-          child: Material(
-            color: effectiveBg,
-            shape: shape,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              customBorder: shape,
-              onTap: isDisabled ? null : widget.onPressed,
-              child: Padding(
-                padding: padding,
-                child: DefaultTextStyle.merge(
-                  style: TextStyle(
-                    fontSize: fontSize,
-                    fontWeight: fontWeight,
-                    color: effectiveFg,
-                  ),
-                  child: IconTheme.merge(
-                    data: IconThemeData(color: effectiveFg, size: 18),
-                    child: Row(
-                      mainAxisSize: widget.expand
-                          ? MainAxisSize.max
-                          : MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (widget.isLoading) ...[
-                          SizedBox(
-                            width: 15,
-                            height: 15,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: effectiveFg,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        Flexible(child: widget.child),
-                      ],
-                    ),
-                  ),
-                ),
+    final buttonStyle = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(
+        Size(size == WolButtonSize.icon ? height : 64, height),
+      ),
+      fixedSize: size == WolButtonSize.icon
+          ? WidgetStatePropertyAll(Size.square(height))
+          : null,
+      padding: WidgetStatePropertyAll(
+        size == WolButtonSize.icon
+            ? EdgeInsets.zero
+            : EdgeInsets.symmetric(
+                horizontal: size == WolButtonSize.sm ? 14 : 20,
               ),
-            ),
-          ),
+      ),
+      shape: WidgetStatePropertyAll(buttonShape),
+      textStyle: WidgetStatePropertyAll(
+        Theme.of(context).textTheme.labelLarge?.copyWith(
+          fontSize: size == WolButtonSize.sm ? 13 : null,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
+    final foreground = switch (variant) {
+      WolButtonVariant.primary => colorScheme.onPrimary,
+      WolButtonVariant.secondary => colorScheme.onSecondaryContainer,
+      WolButtonVariant.destructive => colorScheme.onError,
+      WolButtonVariant.ghost => colors.textSecondary,
+    };
+    final background = switch (variant) {
+      WolButtonVariant.primary => colorScheme.primary,
+      WolButtonVariant.secondary => colorScheme.secondaryContainer,
+      WolButtonVariant.destructive => colorScheme.error,
+      WolButtonVariant.ghost => Colors.transparent,
+    };
 
-    if (widget.tooltip != null) {
-      button = Tooltip(message: widget.tooltip!, child: button);
-    }
-
-    return Semantics(
-      button: true,
-      enabled: !isDisabled,
-      label: widget.tooltip,
-      child: button,
+    final content = Row(
+      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (isLoading) ...[
+          SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(strokeWidth: 2, color: foreground),
+          ),
+          const SizedBox(width: 8),
+        ],
+        expand ? Flexible(child: child) : child,
+      ],
     );
+
+    final onPressed = isDisabled ? null : this.onPressed;
+    final Widget button = switch (variant) {
+      WolButtonVariant.primary => FilledButton(
+        onPressed: onPressed,
+        style: buttonStyle,
+        child: content,
+      ),
+      WolButtonVariant.secondary => FilledButton.tonal(
+        onPressed: onPressed,
+        style: buttonStyle,
+        child: content,
+      ),
+      WolButtonVariant.destructive => FilledButton(
+        onPressed: onPressed,
+        style: buttonStyle.copyWith(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? colorScheme.onSurface.withValues(alpha: 0.12)
+                : background,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? colorScheme.onSurface.withValues(alpha: 0.38)
+                : foreground,
+          ),
+        ),
+        child: content,
+      ),
+      WolButtonVariant.ghost => TextButton(
+        onPressed: onPressed,
+        style: buttonStyle.copyWith(
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? colorScheme.onSurface.withValues(alpha: 0.38)
+                : foreground,
+          ),
+        ),
+        child: content,
+      ),
+    };
+
+    Widget result = SizedBox(
+      width: expand ? double.infinity : null,
+      child: IconTheme.merge(
+        data: IconThemeData(color: foreground, size: 18),
+        child: button,
+      ),
+    );
+    if (tooltip != null) result = Tooltip(message: tooltip!, child: result);
+    return result;
   }
 }

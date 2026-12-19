@@ -48,12 +48,12 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
       isLoading: _isRefreshing,
       tooltip: 'Refresh ARP cache',
       onPressed: _isRefreshing ? null : _handleRefresh,
-      child: Text(_isRefreshing ? 'Refreshing...' : 'Refresh ARP'),
+      child: Text(_isRefreshing ? 'Refreshing...' : 'Refresh'),
     );
 
     return OneUiCard(
       radius: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final textContent = Column(
@@ -86,6 +86,20 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
               ],
             ],
           );
+
+          if (constraints.maxWidth < 480) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                textContent,
+                const SizedBox(height: 12),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: actionButton,
+                ),
+              ],
+            );
+          }
 
           return Row(
             crossAxisAlignment: CrossAxisAlignment.center,

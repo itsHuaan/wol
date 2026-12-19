@@ -2,8 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// Lightweight One UI dialog presentation with calm dimmed backdrop and
-/// restrained scale/fade transition for confirmation and update prompts.
+/// Opens a Material dialog using the app's accessible barrier label.
 Future<T?> showWolModal<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -11,31 +10,16 @@ Future<T?> showWolModal<T>({
   bool barrierDismissible = true,
 }) {
   final colors = context.oneUi;
-  return showGeneralDialog<T>(
+  return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     barrierLabel: barrierLabel,
     barrierColor: colors.backdrop,
-    transitionDuration: const Duration(milliseconds: 200),
-    pageBuilder: (dialogContext, _, _) => builder(dialogContext),
-    transitionBuilder: (context, animation, _, child) {
-      if (MediaQuery.disableAnimationsOf(context)) return child;
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-      );
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
-          child: child,
-        ),
-      );
-    },
+    builder: builder,
   );
 }
 
-/// Shared One UI dialog surface container (`28px` radius, width-constrained).
+/// Shared Material dialog surface with a width and height constraint.
 class WolModalShell extends StatelessWidget {
   const WolModalShell({
     super.key,
@@ -96,30 +80,15 @@ class WolModalShell extends StatelessWidget {
     final effectiveMaxHeight =
         maxHeight ?? (screenHeight - viewInsetsBottom - 32).clamp(240.0, 760.0);
 
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + viewInsetsBottom),
-        child: Material(
-          color: Colors.transparent,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: maxWidth,
-              maxHeight: effectiveMaxHeight,
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                color: colors.surfaceElevated,
-                borderRadius: BorderRadius.circular(OneUiRadius.dialog),
-                border: colors.isDark ? Border.all(color: colors.border) : null,
-                boxShadow: colors.floatingShadow,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(OneUiRadius.dialog),
-                child: child,
-              ),
-            ),
-          ),
+    return Dialog(
+      insetPadding: EdgeInsets.fromLTRB(16, 16, 16, 16 + viewInsetsBottom),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: maxWidth,
+          maxHeight: effectiveMaxHeight,
         ),
+        child: child,
       ),
     );
   }
