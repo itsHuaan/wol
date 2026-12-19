@@ -353,6 +353,8 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: colorScheme.surface,
       canvasColor: colorScheme.surface,
@@ -401,7 +403,7 @@ abstract final class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 80,
+        height: 64,
         backgroundColor: colorScheme.surfaceContainer,
         elevation: 0,
         indicatorColor: colorScheme.secondaryContainer,
@@ -441,7 +443,7 @@ abstract final class AppTheme {
         fillColor: colorScheme.surfaceContainerHighest,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: 16,
+          vertical: 14,
         ),
         border: fieldBorder,
         enabledBorder: fieldBorder,
@@ -457,7 +459,7 @@ abstract final class AppTheme {
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
-          minimumSize: WidgetStateProperty.all(const Size(48, 40)),
+          minimumSize: WidgetStateProperty.all(const Size(48, 44)),
           shape: WidgetStateProperty.all(controlShape),
         ),
       ),

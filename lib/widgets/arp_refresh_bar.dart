@@ -44,7 +44,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
 
     final actionButton = WolButton(
       variant: WolButtonVariant.secondary,
-      size: WolButtonSize.normal,
+      size: WolButtonSize.sm,
       isLoading: _isRefreshing,
       tooltip: 'Refresh ARP cache',
       onPressed: _isRefreshing ? null : _handleRefresh,
@@ -53,7 +53,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
 
     return OneUiCard(
       radius: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final textContent = Column(
@@ -63,22 +63,22 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
               Text(
                 'Refresh ARP cache',
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 15.5,
                   fontWeight: FontWeight.w600,
                   color: colors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 'Update the local address cache to help wake devices on your network.',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 12.5,
                   color: colors.textSecondary,
-                  height: 1.35,
+                  height: 1.3,
                 ),
               ),
               if (lastRefreshLabel != null) ...[
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 Text(
                   lastRefreshLabel,
                   style: TextStyle(fontSize: 11.5, color: colors.textTertiary),
@@ -87,38 +87,24 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
             ],
           );
 
-          if (constraints.maxWidth < 480) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                textContent,
-                const SizedBox(height: 12),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: actionButton,
-                ),
-              ],
-            );
-          }
-
           return Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               if (constraints.maxWidth >= 360) ...[
                 Container(
-                  width: 42,
-                  height: 42,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: colors.primarySoft,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(13),
                   ),
                   child: Icon(
                     Icons.sync_rounded,
-                    size: 21,
+                    size: 20,
                     color: colors.primary,
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
               ],
               Expanded(child: textContent),
               const SizedBox(width: 10),

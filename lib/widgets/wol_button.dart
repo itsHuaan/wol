@@ -35,15 +35,17 @@ class WolButton extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final isDisabled = disabled || isLoading || this.onPressed == null;
     final height = switch (size) {
-      WolButtonSize.normal => 48.0,
-      WolButtonSize.sm => 48.0,
-      WolButtonSize.lg => 56.0,
-      WolButtonSize.icon => 48.0,
+      WolButtonSize.normal => 40.0,
+      WolButtonSize.sm => 36.0,
+      WolButtonSize.lg => 48.0,
+      WolButtonSize.icon => 40.0,
     };
     final buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(OneUiRadius.control),
     );
     final buttonStyle = ButtonStyle(
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       minimumSize: WidgetStatePropertyAll(
         Size(size == WolButtonSize.icon ? height : 64, height),
       ),
@@ -89,7 +91,7 @@ class WolButton extends StatelessWidget {
           ),
           const SizedBox(width: 8),
         ],
-        expand ? Flexible(child: child) : child,
+        Flexible(child: child),
       ],
     );
 

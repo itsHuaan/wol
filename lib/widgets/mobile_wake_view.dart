@@ -243,9 +243,9 @@ class _MobileWakeViewState extends State<MobileWakeView>
         final targetCard = OneUiCard(
           padding: EdgeInsets.fromLTRB(
             16,
-            isShortWindow ? 8 : 12,
+            isShortWindow ? 6 : 10,
             8,
-            isShortWindow ? 10 : 14,
+            isShortWindow ? 8 : 12,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -359,8 +359,8 @@ class _MobileWakeViewState extends State<MobileWakeView>
                       ),
                     ],
                     child: SizedBox(
-                      width: 44,
-                      height: 44,
+                      width: 36,
+                      height: 36,
                       child: Center(
                         child: Icon(
                           Icons.more_vert_rounded,
@@ -372,7 +372,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: Material(
@@ -388,7 +388,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 12,
+                        vertical: 10,
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
@@ -461,7 +461,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                 ),
               ),
               if (!isShortWindow) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Wrap(

@@ -414,9 +414,13 @@ class _SettingsPageState extends State<SettingsPage> {
                                     onPressed: _isCheckingForUpdates
                                         ? null
                                         : _checkForUpdates,
-                                    child: SizedBox(
-                                      width: 38,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minWidth: 44,
+                                      ),
                                       child: Center(
+                                        widthFactor: 1.0,
+                                        heightFactor: 1.0,
                                         child: _isCheckingForUpdates
                                             ? SizedBox.square(
                                                 dimension: 16,

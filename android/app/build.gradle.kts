@@ -49,6 +49,9 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+        }
         release {
             // CI supplies android/key.properties. Local release builds fall back
             // to the debug key until a local signing key is configured.

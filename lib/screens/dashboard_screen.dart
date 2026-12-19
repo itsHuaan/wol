@@ -437,36 +437,42 @@ class _DashboardScreenState extends State<DashboardScreen>
                                       constraints: const BoxConstraints(
                                         maxWidth: OneUiSpacing.pageMaxWidth,
                                       ),
-                                      child: Padding(
-                                        padding: EdgeInsets.fromLTRB(
-                                          horizontalPadding,
-                                          hasRailOrSidebar ? 22 : 10,
-                                          horizontalPadding,
-                                          8,
-                                        ),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.stretch,
-                                          children: [
-                                            _buildDashboardHeader(
-                                              context: context,
-                                              isCompact: needsScroll,
-                                              showWakeModeInHeader: hasSidebar,
-                                            ),
-                                            SizedBox(
-                                              height: hasRailOrSidebar
-                                                  ? 20
-                                                  : 12,
-                                            ),
-                                            Expanded(
-                                              child: _buildBody(
-                                                isTablet: isTablet,
-                                                isDesktop: isDesktop,
-                                                isWide: isWide,
-                                                shortWindow: needsScroll,
+                                      child: SafeArea(
+                                        top: !(showTopBrand || showTopSettingsFallback),
+                                        bottom: false,
+                                        left: false,
+                                        right: false,
+                                        child: Padding(
+                                          padding: EdgeInsets.fromLTRB(
+                                            horizontalPadding,
+                                            hasRailOrSidebar ? 22 : 6,
+                                            horizontalPadding,
+                                            6,
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              _buildDashboardHeader(
+                                                context: context,
+                                                isCompact: needsScroll,
+                                                showWakeModeInHeader: hasSidebar,
                                               ),
-                                            ),
-                                          ],
+                                              SizedBox(
+                                                height: hasRailOrSidebar
+                                                    ? 20
+                                                    : 12,
+                                              ),
+                                              Expanded(
+                                                child: _buildBody(
+                                                  isTablet: isTablet,
+                                                  isDesktop: isDesktop,
+                                                  isWide: isWide,
+                                                  shortWindow: needsScroll,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -488,9 +494,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                                         child: Padding(
                                           padding: EdgeInsets.fromLTRB(
                                             horizontalPadding,
-                                            8,
+                                            6,
                                             horizontalPadding,
-                                            hasRailOrSidebar ? 16 : 10,
+                                            hasRailOrSidebar ? 14 : 8,
                                           ),
                                           child: ArpRefreshBar(
                                             onRefresh: _handleRefreshArpFooter,
@@ -536,12 +542,12 @@ class _DashboardScreenState extends State<DashboardScreen>
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           horizontalPadding,
-          10,
+          6,
           horizontalPadding,
-          4,
+          2,
         ),
         child: SizedBox(
-          height: 44,
+          height: 40,
           child: Row(
             children: [
               if (showBrand) ...[

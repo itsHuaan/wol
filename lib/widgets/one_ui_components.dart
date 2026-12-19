@@ -131,20 +131,32 @@ class OneUiNavShell extends StatelessWidget {
 
         return Column(
           children: [
-            Expanded(child: child),
+            Expanded(
+              child: showBottomBar
+                  ? MediaQuery.removePadding(
+                      context: context,
+                      removeBottom: true,
+                      child: child,
+                    )
+                  : child,
+            ),
             if (showBottomBar)
-              NavigationBar(
-                selectedIndex: currentDestination.index,
-                onDestinationSelected: (index) =>
-                    onDestinationSelected(OneUiNavDestination.values[index]),
-                destinations: [
-                  for (final destination in OneUiNavDestination.values)
-                    NavigationDestination(
-                      icon: Icon(destination.icon),
-                      selectedIcon: Icon(destination.selectedIcon),
-                      label: destination.label,
-                    ),
-                ],
+              MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: NavigationBar(
+                  selectedIndex: currentDestination.index,
+                  onDestinationSelected: (index) =>
+                      onDestinationSelected(OneUiNavDestination.values[index]),
+                  destinations: [
+                    for (final destination in OneUiNavDestination.values)
+                      NavigationDestination(
+                        icon: Icon(destination.icon),
+                        selectedIcon: Icon(destination.selectedIcon),
+                        label: destination.label,
+                      ),
+                  ],
+                ),
               ),
           ],
         );
@@ -641,7 +653,7 @@ class OneUiListRow extends StatelessWidget {
     this.leadingIconBg,
     this.trailing,
     this.onTap,
-    this.padding = const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+    this.padding = const EdgeInsets.symmetric(horizontal: 18),
   });
 
   final String title;
@@ -665,8 +677,8 @@ class OneUiListRow extends StatelessWidget {
       trailing: trailing,
       onTap: onTap,
       contentPadding: padding,
-      minVerticalPadding: 12,
-      minTileHeight: 56,
+      minVerticalPadding: 8,
+      minTileHeight: 48,
     );
   }
 }
@@ -709,7 +721,9 @@ class OneUiBadge extends StatelessWidget {
       ),
       backgroundColor: bg,
       side: BorderSide.none,
-      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: const VisualDensity(horizontal: -2, vertical: -4),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       labelPadding: const EdgeInsets.symmetric(horizontal: 2),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(OneUiRadius.chip),
@@ -784,7 +798,11 @@ class OneUiSwitch extends StatelessWidget {
       child: Semantics(
         label: semanticsLabel,
         toggled: value,
-        child: Switch(value: value, onChanged: onChanged),
+        child: Switch(
+          value: value,
+          onChanged: onChanged,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
       ),
     );
   }
@@ -827,7 +845,11 @@ class OneUiSegmentedControl<T> extends StatelessWidget {
           for (final option in options)
             ButtonSegment<T>(
               value: option.value,
-              label: Text(option.label),
+              label: Text(
+                option.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               icon: option.icon == null ? null : Icon(option.icon),
             ),
         ],
@@ -860,21 +882,21 @@ class OneUiBottomActionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.oneUi;
     final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
-    return BottomAppBar(
+    return Material(
       color: colors.chrome,
       surfaceTintColor: Theme.of(context).colorScheme.surfaceTint,
       elevation: 2,
-      padding: EdgeInsets.zero,
       child: SafeArea(
         top: false,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             16,
-            12,
+            10,
             16,
-            12 + (viewInsetsBottom > 0 ? 0 : 2),
+            10 + (viewInsetsBottom > 0 ? 0 : 2),
           ),
           child: Center(
+            heightFactor: 1.0,
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: maxWidth),
               child: LayoutBuilder(
