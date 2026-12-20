@@ -35,7 +35,7 @@ class AppUpdateService {
   static const _repository = 'itsHuaan/wol';
   static const _packageName = 'com.itshuaan.wol';
   static const _releaseCertificateSha256 =
-      'c5e18f63cca1c01b5ef4126422632e6a74942c54b7a7c5a805bbf3d7f7969d43';
+      '9fa2894e2f699bb2d2fa9abbd1db43097d50a828da7a0e8eeca1bbce5b8e1bd7';
   static final _versionPattern = RegExp(r'^v?(\d+)\.(\d+)\.(\d+)$');
   static final _sha256Pattern = RegExp(r'^[0-9a-fA-F]{64}$');
   static const _releaseAssetHosts = {
