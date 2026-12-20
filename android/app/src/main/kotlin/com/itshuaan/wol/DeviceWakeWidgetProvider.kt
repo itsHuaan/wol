@@ -9,8 +9,10 @@ import android.content.Intent
 import android.widget.RemoteViews
 import org.json.JSONArray
 import java.io.File
+import java.security.MessageDigest
+import java.util.UUID
 
-data class WidgetDevice(val id: String, val name: String, val macAddress: String)
+data class WidgetDevice(val id: String, val name: String)
 
 class DeviceWakeWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(
@@ -24,13 +26,18 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         preferences.edit().apply {
-            appWidgetIds.forEach { remove(deviceKey(it)) }
+            appWidgetIds.forEach {
+                remove(deviceKey(it))
+                remove(wakeTokenKey(it))
+            }
         }.apply()
     }
 
     companion object {
         const val ACTION_WAKE_DEVICE = "com.itshuaan.wol.action.WAKE_DEVICE_WIDGET"
+        const val EXTRA_APP_WIDGET_ID = "com.itshuaan.wol.extra.APP_WIDGET_ID"
         const val EXTRA_DEVICE_ID = "com.itshuaan.wol.extra.DEVICE_ID"
+        const val EXTRA_WAKE_TOKEN = "com.itshuaan.wol.extra.WAKE_TOKEN"
         private const val PREFERENCES = "device_wake_widgets"
 
         fun updateAll(context: Context) {
@@ -87,7 +94,9 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_wake_button, "WAKE PC")
                 val wakeIntent = Intent(context, MainActivity::class.java).apply {
                     action = ACTION_WAKE_DEVICE
+                    putExtra(EXTRA_APP_WIDGET_ID, appWidgetId)
                     putExtra(EXTRA_DEVICE_ID, device.id)
+                    putExtra(EXTRA_WAKE_TOKEN, getOrCreateWakeToken(context, appWidgetId))
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
                 val wakePendingIntent = PendingIntent.getActivity(
@@ -112,9 +121,8 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
                         val item = array.optJSONObject(index) ?: continue
                         val id = item.optString("id").trim()
                         val name = item.optString("name").trim()
-                        val mac = item.optString("macAddress").trim()
-                        if (id.isNotEmpty() && name.isNotEmpty() && mac.isNotEmpty()) {
-                            add(WidgetDevice(id, name, mac))
+                        if (id.isNotEmpty() && name.isNotEmpty()) {
+                            add(WidgetDevice(id, name))
                         }
                     }
                 }
@@ -127,9 +135,50 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
             context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .edit()
                 .putString(deviceKey(appWidgetId), deviceId)
+                .putString(wakeTokenKey(appWidgetId), UUID.randomUUID().toString())
                 .apply()
         }
 
+        fun isValidWakeRequest(
+            context: Context,
+            appWidgetId: Int,
+            deviceId: String?,
+            wakeToken: String?,
+        ): Boolean {
+            if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID ||
+                deviceId.isNullOrBlank() || wakeToken.isNullOrBlank()
+            ) {
+                return false
+            }
+
+            val provider = ComponentName(context, DeviceWakeWidgetProvider::class.java)
+            val widgetProvider = AppWidgetManager.getInstance(context)
+                .getAppWidgetInfo(appWidgetId)?.provider
+            if (widgetProvider != provider) {
+                return false
+            }
+
+            val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            if (preferences.getString(deviceKey(appWidgetId), null) != deviceId) return false
+            val expectedToken = preferences.getString(wakeTokenKey(appWidgetId), null)
+                ?: return false
+            return MessageDigest.isEqual(
+                expectedToken.toByteArray(Charsets.UTF_8),
+                wakeToken.toByteArray(Charsets.UTF_8),
+            )
+        }
+
+        private fun getOrCreateWakeToken(context: Context, appWidgetId: Int): String {
+            val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            val existingToken = preferences.getString(wakeTokenKey(appWidgetId), null)
+            if (!existingToken.isNullOrBlank()) return existingToken
+
+            return UUID.randomUUID().toString().also { token ->
+                preferences.edit().putString(wakeTokenKey(appWidgetId), token).apply()
+            }
+        }
+
         private fun deviceKey(appWidgetId: Int) = "device_$appWidgetId"
+        private fun wakeTokenKey(appWidgetId: Int) = "wake_token_$appWidgetId"
     }
 }

@@ -119,12 +119,23 @@ class MainActivity : FlutterActivity() {
 
     private fun captureWidgetWakeRequest(intent: Intent?): Boolean {
         if (intent?.action != DeviceWakeWidgetProvider.ACTION_WAKE_DEVICE) return false
-        pendingWidgetWakeDeviceId =
-            intent.getStringExtra(DeviceWakeWidgetProvider.EXTRA_DEVICE_ID)
+        val deviceId = intent.getStringExtra(DeviceWakeWidgetProvider.EXTRA_DEVICE_ID)
+        val isValidRequest = DeviceWakeWidgetProvider.isValidWakeRequest(
+            applicationContext,
+            intent.getIntExtra(
+                DeviceWakeWidgetProvider.EXTRA_APP_WIDGET_ID,
+                android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID,
+            ),
+            deviceId,
+            intent.getStringExtra(DeviceWakeWidgetProvider.EXTRA_WAKE_TOKEN),
+        )
         setIntent(Intent(intent).apply {
             action = null
+            removeExtra(DeviceWakeWidgetProvider.EXTRA_APP_WIDGET_ID)
             removeExtra(DeviceWakeWidgetProvider.EXTRA_DEVICE_ID)
+            removeExtra(DeviceWakeWidgetProvider.EXTRA_WAKE_TOKEN)
         })
-        return true
+        pendingWidgetWakeDeviceId = deviceId.takeIf { isValidRequest }
+        return isValidRequest
     }
 }

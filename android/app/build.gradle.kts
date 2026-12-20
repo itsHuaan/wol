@@ -53,14 +53,42 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
-            // CI supplies android/key.properties. Local release builds fall back
-            // to the debug key until a local signing key is configured.
+            // CI supplies android/key.properties. Never emit a release artifact
+            // signed with the debug key when release credentials are missing.
             signingConfig = if (signingPropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
-                signingConfigs.getByName("debug")
+                null
             }
         }
+    }
+}
+
+val verifyReleaseSigningConfig = tasks.register("verifyReleaseSigningConfig") {
+    doLast {
+        val requiredProperties = listOf("storePassword", "keyPassword", "keyAlias", "storeFile")
+        if (!signingPropertiesFile.isFile ||
+            requiredProperties.any { signingProperties.getProperty(it).isNullOrBlank() }
+        ) {
+            throw GradleException(
+                "Release signing is not configured; refusing to package an unsigned or debug-signed release.",
+            )
+        }
+
+        val keystorePath = signingProperties.getProperty("storeFile")
+        if (!project.file(keystorePath).isFile) {
+            throw GradleException("The configured release keystore was not found.")
+        }
+    }
+}
+
+tasks.configureEach {
+    if (
+        name.startsWith("packageRelease") ||
+        name.startsWith("bundleRelease") ||
+        name == "assembleRelease"
+    ) {
+        dependsOn(verifyReleaseSigningConfig)
     }
 }
 
