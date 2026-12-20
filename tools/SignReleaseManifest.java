@@ -18,22 +18,34 @@ public final class SignReleaseManifest {
     private SignReleaseManifest() {}
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 3) {
+        boolean verifyKeystoreOnly = args.length == 2 && "--verify-keystore".equals(args[0]);
+        if (!verifyKeystoreOnly && args.length != 3) {
             throw new IllegalArgumentException("Expected keystore, manifest, and signature paths.");
         }
 
         char[] storePassword = requiredEnvironmentVariable("STORE_PASS").toCharArray();
         char[] keyPassword = requiredEnvironmentVariable("KEY_PASS").toCharArray();
         String keyAlias = requiredEnvironmentVariable("KEY_ALIAS");
-        KeyStore keyStore = loadKeyStore(Path.of(args[0]), storePassword);
+        Path keystorePath = Path.of(args[verifyKeystoreOnly ? 1 : 0]);
+        KeyStore keyStore = loadKeyStore(keystorePath, storePassword);
         Certificate certificate = keyStore.getCertificate(keyAlias);
-        if (certificate == null || !sha256(certificate.getEncoded()).equals(EXPECTED_CERTIFICATE_SHA256)) {
-            throw new IllegalStateException("The release keystore does not match the pinned certificate.");
+        if (certificate == null) {
+            throw new IllegalStateException("The release keystore has no certificate for the configured alias.");
+        }
+        String certificateSha256 = sha256(certificate.getEncoded());
+        if (!certificateSha256.equals(EXPECTED_CERTIFICATE_SHA256)) {
+            throw new IllegalStateException(
+                    "Release keystore certificate SHA-256 mismatch. Found " + certificateSha256
+                            + "; expected " + EXPECTED_CERTIFICATE_SHA256 + ".");
         }
 
         Key key = keyStore.getKey(keyAlias, keyPassword);
         if (!(key instanceof PrivateKey privateKey)) {
             throw new IllegalStateException("The release keystore has no signing private key.");
+        }
+        if (verifyKeystoreOnly) {
+            System.out.println("Release keystore certificate SHA-256: " + certificateSha256);
+            return;
         }
 
         byte[] manifest = Files.readAllBytes(Path.of(args[1]));

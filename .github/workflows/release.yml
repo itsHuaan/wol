@@ -127,6 +127,15 @@ jobs:
           storeFile=upload-keystore.jks
           "@ | Out-File -FilePath "android/key.properties" -Encoding ascii
 
+      - name: Verify Release Keystore Identity
+        shell: pwsh
+        env:
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          java tools/SignReleaseManifest.java --verify-keystore "android/app/upload-keystore.jks"
+
       - name: Synchronize pubspec.yaml Version
         shell: pwsh
         run: |
@@ -161,11 +170,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Release APK signature verification failed."
           }
-          $match = [regex]::Match($verification, 'Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]{64})')
-          $certificate = $match.Groups[1].Value.ToLowerInvariant()
+          $matches = [regex]::Matches(
+            $verification,
+            '(?im)^\s*Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$'
+          )
           $expectedCertificate = "c5e18f63cca1c01b5ef4126422632e6a74942c54b7a7c5a805bbf3d7f7969d43"
-          if (-not $match.Success -or $certificate -ne $expectedCertificate) {
-            throw "Release APK signer does not match the pinned certificate."
+          if ($matches.Count -ne 1) {
+            Write-Host "apksigner certificate output:"
+            Write-Host $verification
+            throw "Expected exactly one APK signer certificate digest; found $($matches.Count)."
+          }
+          $certificate = $matches[0].Groups[1].Value.ToLowerInvariant()
+          Write-Host "Release APK signer certificate SHA-256: $certificate"
+          if ($certificate -ne $expectedCertificate) {
+            throw "Release APK signer certificate mismatch: found $certificate; expected $expectedCertificate."
           }
           if ($verification -notmatch 'Verified using v2 scheme \(APK Signature Scheme v2\): true') {
             throw "Release APK is not verified with APK Signature Scheme v2."
