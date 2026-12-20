@@ -11,14 +11,23 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    private var widgetWakeChannel: MethodChannel? = null
+    private var pendingWidgetWakeDeviceId: String? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        captureWidgetWakeRequest(intent)
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.itshuaan.wol/storage")
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
                         "getFilesDir" -> result.success(applicationContext.filesDir.absolutePath)
                         "getCacheDir" -> result.success(applicationContext.cacheDir.absolutePath)
+                        "refreshDeviceWidgets" -> {
+                            DeviceWakeWidgetProvider.updateAll(applicationContext)
+                            result.success(null)
+                        }
                         "getAppInfo" -> {
                             @Suppress("DEPRECATION")
                             val packageInfo = packageManager.getPackageInfo(packageName, 0)
@@ -83,5 +92,39 @@ class MainActivity : FlutterActivity() {
                     result.error("APP_UPDATE_ERROR", error.message, null)
                 }
             }
+
+        widgetWakeChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.itshuaan.wol/widget_wake",
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "consumeWakeRequest" -> {
+                        result.success(pendingWidgetWakeDeviceId)
+                        pendingWidgetWakeDeviceId = null
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (captureWidgetWakeRequest(intent)) {
+            widgetWakeChannel?.invokeMethod("wakeRequestAvailable", null)
+        }
+    }
+
+    private fun captureWidgetWakeRequest(intent: Intent?): Boolean {
+        if (intent?.action != DeviceWakeWidgetProvider.ACTION_WAKE_DEVICE) return false
+        pendingWidgetWakeDeviceId =
+            intent.getStringExtra(DeviceWakeWidgetProvider.EXTRA_DEVICE_ID)
+        setIntent(Intent(intent).apply {
+            action = null
+            removeExtra(DeviceWakeWidgetProvider.EXTRA_DEVICE_ID)
+        })
+        return true
     }
 }

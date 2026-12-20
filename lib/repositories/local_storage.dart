@@ -123,6 +123,17 @@ class FileLocalStorage extends LocalStorage {
     try {
       await temporary.writeAsString(value, flush: true);
       await temporary.rename(file.path);
+      if (Platform.isAndroid && key == 'devices') {
+        try {
+          await _androidStorageChannel.invokeMethod<void>(
+            'refreshDeviceWidgets',
+          );
+        } on MissingPluginException {
+          // Widget support is available only in the Android application.
+        } on PlatformException {
+          // Keep successful device saves independent from launcher updates.
+        }
+      }
     } catch (_) {
       try {
         if (await temporary.exists()) await temporary.delete();

@@ -1,17 +1,9 @@
-# wol
+# WoL
 
-A new Flutter project.
+Wake saved computers with Wake-on-LAN from Android, desktop, or the web.
 
-## Getting Started
+## Android home-screen widget
 
-This project is a starting point for a Flutter application.
+Add a **Wake a PC** widget from the Android launcher and choose one of your saved computers. Each widget can target a different device. Tap **WAKE PC** to open WoL and send the wake request using that device's saved settings.
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+The widget list follows the saved devices in WoL. Renaming, editing, or deleting a device refreshes its widget automatically.

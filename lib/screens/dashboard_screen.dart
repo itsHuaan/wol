@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../models/app_settings.dart';
 import '../models/device.dart';
@@ -51,12 +52,19 @@ class _DashboardScreenState extends State<DashboardScreen>
   AppSettings _settings = const AppSettings();
   bool _isLoading = true;
   bool _isCheckingForUpdates = false;
+  static const MethodChannel _widgetWakeChannel = MethodChannel(
+    'com.itshuaan.wol/widget_wake',
+  );
+  String? _pendingWidgetWakeDeviceId;
 
   late final AnimationController _skeletonPulseController;
 
   @override
   void initState() {
     super.initState();
+    if (Platform.isAndroid) {
+      _widgetWakeChannel.setMethodCallHandler(_handleWidgetWakeMethodCall);
+    }
     _skeletonPulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
@@ -66,6 +74,9 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   void dispose() {
+    if (Platform.isAndroid) {
+      _widgetWakeChannel.setMethodCallHandler(null);
+    }
     _skeletonPulseController.dispose();
     super.dispose();
   }
@@ -103,8 +114,55 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (mounted) {
         _skeletonPulseController.stop();
         setState(() => _isLoading = false);
+        await _consumeWidgetWakeRequest();
+        final pendingId = _pendingWidgetWakeDeviceId;
+        _pendingWidgetWakeDeviceId = null;
+        if (pendingId != null) {
+          await _wakeDeviceFromWidget(pendingId);
+        }
       }
     }
+  }
+
+  Future<dynamic> _handleWidgetWakeMethodCall(MethodCall call) async {
+    if (call.method == 'wakeRequestAvailable') {
+      await _consumeWidgetWakeRequest();
+    }
+    return null;
+  }
+
+  Future<void> _consumeWidgetWakeRequest() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final deviceId = await _widgetWakeChannel.invokeMethod<String?>(
+        'consumeWakeRequest',
+      );
+      if (deviceId == null || deviceId.isEmpty || !mounted) return;
+      if (_isLoading) {
+        _pendingWidgetWakeDeviceId = deviceId;
+      } else {
+        await _wakeDeviceFromWidget(deviceId);
+      }
+    } on MissingPluginException {
+      // Android launcher widgets are unavailable in widget-test environments.
+    } on PlatformException {
+      // A launcher request should not interrupt dashboard loading.
+    }
+  }
+
+  Future<void> _wakeDeviceFromWidget(String deviceId) async {
+    Device? target;
+    for (final device in _devices) {
+      if (device.id == deviceId) {
+        target = device;
+        break;
+      }
+    }
+    if (target == null) {
+      widget.toastController.error('This widget’s device is no longer saved');
+      return;
+    }
+    await _handleWakeDevice(target);
   }
 
   Future<void> _refreshDevices() async {
