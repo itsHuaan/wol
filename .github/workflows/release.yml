@@ -172,7 +172,7 @@ jobs:
           }
           $matches = [regex]::Matches(
             $verification,
-            '(?im)^\s*Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$'
+            '(?im)^\s*(?:Signer #\d+|V2 Signer): certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$'
           )
           $expectedCertificate = "9fa2894e2f699bb2d2fa9abbd1db43097d50a828da7a0e8eeca1bbce5b8e1bd7"
           if ($matches.Count -ne 1) {
