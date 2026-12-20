@@ -24,6 +24,23 @@ class MainActivity : FlutterActivity() {
                     when (call.method) {
                         "getFilesDir" -> result.success(applicationContext.filesDir.absolutePath)
                         "getCacheDir" -> result.success(applicationContext.cacheDir.absolutePath)
+                        "verifyReleaseManifest" -> {
+                            val manifest = call.argument<ByteArray>("manifest")
+                                ?: throw IllegalArgumentException("Release manifest is missing")
+                            val signature = call.argument<ByteArray>("signature")
+                                ?: throw IllegalArgumentException("Release signature is missing")
+                            result.success(
+                                ReleaseArtifactVerifier.verifyReleaseManifest(
+                                    applicationContext,
+                                    manifest,
+                                    signature,
+                                ),
+                            )
+                        }
+                        "verifyUpdateApk" -> {
+                            val apkFile = validatedUpdateApk(call.argument("path"))
+                            result.success(verifyUpdateApk(apkFile, call))
+                        }
                         "refreshDeviceWidgets" -> {
                             DeviceWakeWidgetProvider.updateAll(applicationContext)
                             result.success(null)
@@ -59,14 +76,9 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         }
                         "installApk" -> {
-                            val path = call.argument<String>("path")
-                                ?: throw IllegalArgumentException("APK path is missing")
-                            val apkFile = File(path).canonicalFile
-                            val updatesDirectory = File(cacheDir, "updates").canonicalFile
-                            if (!apkFile.path.startsWith(updatesDirectory.path + File.separator) ||
-                                !apkFile.isFile || apkFile.length() == 0L
-                            ) {
-                                throw IllegalArgumentException("APK file is invalid")
+                            val apkFile = validatedUpdateApk(call.argument("path"))
+                            if (!verifyUpdateApk(apkFile, call)) {
+                                throw SecurityException("APK release verification failed")
                             }
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                                 !packageManager.canRequestPackageInstalls()
@@ -137,5 +149,30 @@ class MainActivity : FlutterActivity() {
         })
         pendingWidgetWakeDeviceId = deviceId.takeIf { isValidRequest }
         return isValidRequest
+    }
+
+    private fun validatedUpdateApk(path: String?): File {
+        if (path.isNullOrBlank()) throw IllegalArgumentException("APK path is missing")
+        val apkFile = File(path).canonicalFile
+        val updatesDirectory = File(cacheDir, "updates").canonicalFile
+        if (!apkFile.path.startsWith(updatesDirectory.path + File.separator) ||
+            !apkFile.isFile || apkFile.length() == 0L
+        ) {
+            throw IllegalArgumentException("APK file is invalid")
+        }
+        return apkFile
+    }
+
+    private fun verifyUpdateApk(apkFile: File, call: io.flutter.plugin.common.MethodCall): Boolean {
+        val expectedSha256 = call.argument<String>("sha256") ?: return false
+        val expectedVersion = call.argument<String>("version") ?: return false
+        val expectedVersionCode = call.argument<Number>("versionCode")?.toLong() ?: return false
+        return ReleaseArtifactVerifier.verifyUpdateApk(
+            applicationContext,
+            apkFile,
+            expectedSha256,
+            expectedVersion,
+            expectedVersionCode,
+        )
     }
 }

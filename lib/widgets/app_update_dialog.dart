@@ -89,6 +89,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
 
       final installerOpened = await widget.updateService.installApk(
         _downloadedApkPath!,
+        widget.release,
       );
       if (!installerOpened) {
         await widget.updateService.openInstallPermissionSettings();

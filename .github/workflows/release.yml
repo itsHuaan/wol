@@ -142,15 +142,68 @@ jobs:
           flutter build apk --release --build-name=${{ steps.extract_version.outputs.version }} --build-number=${{ steps.extract_version.outputs.build_number }}
           cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/wol-${{ steps.extract_version.outputs.tag }}.apk"
 
+      - name: Verify Release APK Signing Certificate
+        shell: pwsh
+        run: |
+          $apkPath = "build/app/outputs/flutter-apk/wol-${{ steps.extract_version.outputs.tag }}.apk"
+          $sdkRoot = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
+          if ([string]::IsNullOrWhiteSpace($sdkRoot)) {
+            throw "Android SDK path is not configured."
+          }
+          $buildTools = Get-ChildItem -Path (Join-Path $sdkRoot "build-tools") -Directory |
+            Sort-Object { [version]$_.Name } -Descending |
+            Select-Object -First 1
+          if (-not $buildTools) {
+            throw "Android build tools were not found."
+          }
+          $apksigner = Join-Path $buildTools.FullName "apksigner"
+          $verification = & $apksigner verify --verbose --print-certs $apkPath 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) {
+            throw "Release APK signature verification failed."
+          }
+          $match = [regex]::Match($verification, 'Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]{64})')
+          $certificate = $match.Groups[1].Value.ToLowerInvariant()
+          $expectedCertificate = "c5e18f63cca1c01b5ef4126422632e6a74942c54b7a7c5a805bbf3d7f7969d43"
+          if (-not $match.Success -or $certificate -ne $expectedCertificate) {
+            throw "Release APK signer does not match the pinned certificate."
+          }
+          if ($verification -notmatch 'Verified using v2 scheme \(APK Signature Scheme v2\): true') {
+            throw "Release APK is not verified with APK Signature Scheme v2."
+          }
+          Write-Host "[PASSED] Release APK is v2-signed by the pinned release certificate."
+
       - name: Create Release Version Manifest
         shell: pwsh
         run: |
+          $tag = "${{ steps.extract_version.outputs.tag }}"
+          $apkPath = "build/app/outputs/flutter-apk/wol-$tag.apk"
+          $apk = Get-Item -LiteralPath $apkPath
+          $apkSha256 = (Get-FileHash -LiteralPath $apkPath -Algorithm SHA256).Hash.ToLowerInvariant()
           $manifest = [ordered]@{
-            tag = "${{ steps.extract_version.outputs.tag }}"
+            tag = $tag
             version = "${{ steps.extract_version.outputs.version }}"
             buildNumber = [int]"${{ steps.extract_version.outputs.build_number }}"
+            packageName = "com.itshuaan.wol"
+            apkFileName = "wol-$tag.apk"
+            apkSize = [long]$apk.Length
+            apkSha256 = $apkSha256
+            signingCertificateSha256 = "c5e18f63cca1c01b5ef4126422632e6a74942c54b7a7c5a805bbf3d7f7969d43"
           }
-          $manifest | ConvertTo-Json | Out-File -FilePath "build/app/outputs/flutter-apk/wol-${{ steps.extract_version.outputs.tag }}.json" -Encoding utf8
+          $manifestPath = "build/app/outputs/flutter-apk/wol-$tag.json"
+          $manifestJson = $manifest | ConvertTo-Json -Compress
+          [IO.File]::WriteAllText($manifestPath, $manifestJson, [System.Text.UTF8Encoding]::new($false))
+
+      - name: Sign Release Manifest With Existing Release Key
+        shell: pwsh
+        env:
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          $tag = "${{ steps.extract_version.outputs.tag }}"
+          $manifestPath = "build/app/outputs/flutter-apk/wol-$tag.json"
+          $signaturePath = "$manifestPath.sig"
+          java tools/SignReleaseManifest.java "android/app/upload-keystore.jks" $manifestPath $signaturePath
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
@@ -168,6 +221,7 @@ jobs:
           files: |
             build/app/outputs/flutter-apk/wol-${{ steps.extract_version.outputs.tag }}.apk
             build/app/outputs/flutter-apk/wol-${{ steps.extract_version.outputs.tag }}.json
+            build/app/outputs/flutter-apk/wol-${{ steps.extract_version.outputs.tag }}.json.sig
 
       - name: Verify Uploaded Release Assets
         shell: pwsh
@@ -195,6 +249,12 @@ jobs:
             exit 1
           }
           Write-Host "[FOUND] Release version manifest: $($manifestAsset.name)"
+          $signatureAsset = $release.assets | Where-Object { $_.name -eq "wol-$env:GITHUB_REF_NAME.json.sig" }
+          if (-not $signatureAsset -or $signatureAsset.size -le 0) {
+            Write-Error "[SIGNATURE MISSING] Signed release manifest was not uploaded or is empty."
+            exit 1
+          }
+          Write-Host "[FOUND] Release manifest signature: $($signatureAsset.name)"
           Write-Host "[SUCCESS] All required release artifacts verified successfully!"
 
       - name: Cleanup Old Tags & Releases

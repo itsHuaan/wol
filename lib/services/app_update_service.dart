@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
@@ -12,6 +13,7 @@ class AppUpdateRelease {
     required this.downloadUrl,
     required this.fileName,
     required this.fileSize,
+    required this.sha256,
   });
 
   final String tag;
@@ -21,16 +23,25 @@ class AppUpdateRelease {
   final Uri downloadUrl;
   final String fileName;
   final int fileSize;
+  final String sha256;
 }
 
-/// Checks public GitHub releases and downloads the matching Android APK.
+/// Checks signed GitHub releases and downloads the matching Android APK.
 class AppUpdateService {
   AppUpdateService({HttpClient Function()? createHttpClient})
     : _createHttpClient = createHttpClient ?? (() => HttpClient());
 
   static const _platform = MethodChannel('com.itshuaan.wol/storage');
   static const _repository = 'itsHuaan/wol';
+  static const _packageName = 'com.itshuaan.wol';
+  static const _releaseCertificateSha256 =
+      'c5e18f63cca1c01b5ef4126422632e6a74942c54b7a7c5a805bbf3d7f7969d43';
   static final _versionPattern = RegExp(r'^v?(\d+)\.(\d+)\.(\d+)$');
+  static final _sha256Pattern = RegExp(r'^[0-9a-fA-F]{64}$');
+  static const _releaseAssetHosts = {
+    'github.com',
+    'release-assets.githubusercontent.com',
+  };
 
   final HttpClient Function() _createHttpClient;
 
@@ -92,72 +103,99 @@ class AppUpdateService {
       if (assets is! List) {
         throw const FormatException('The GitHub release has no APK assets.');
       }
+
       final assetName = 'wol-$tag.apk';
-      Map<String, dynamic>? apkAsset;
-      Map<String, dynamic>? manifestAsset;
-      for (final asset in assets) {
-        if (asset is! Map<String, dynamic>) continue;
-        if (asset['name'] == assetName) apkAsset = asset;
-        if (asset['name'] == 'wol-$tag.json') manifestAsset = asset;
-      }
-      if (apkAsset == null) {
-        throw FormatException('The release does not contain $assetName.');
+      final manifestName = 'wol-$tag.json';
+      final signatureName = '$manifestName.sig';
+      final apkAsset = _findAsset(assets, assetName);
+      final manifestAsset = _findAsset(assets, manifestName);
+      final signatureAsset = _findAsset(assets, signatureName);
+      if (apkAsset == null || manifestAsset == null || signatureAsset == null) {
+        throw FormatException(
+          'The release is missing a signed APK, manifest, or manifest signature.',
+        );
       }
 
-      final downloadUrl = Uri.tryParse(
-        apkAsset['browser_download_url']?.toString() ?? '',
+      final downloadUrl = _releaseAssetUrl(
+        apkAsset['browser_download_url'],
+        tag,
+        assetName,
       );
-      if (downloadUrl == null || downloadUrl.scheme != 'https') {
-        throw const FormatException('The APK download URL is invalid.');
-      }
-      var latestVersionCode = 0;
-      if (manifestAsset != null) {
-        final manifestUrl = Uri.tryParse(
-          manifestAsset['browser_download_url']?.toString() ?? '',
+      final manifestUrl = _releaseAssetUrl(
+        manifestAsset['browser_download_url'],
+        tag,
+        manifestName,
+      );
+      final signatureUrl = _releaseAssetUrl(
+        signatureAsset['browser_download_url'],
+        tag,
+        signatureName,
+      );
+
+      final manifestBytes = await _readReleaseAsset(
+        client,
+        manifestUrl,
+        maxBytes: 32 * 1024,
+      );
+      final signatureText = utf8.decode(
+        await _readReleaseAsset(client, signatureUrl, maxBytes: 1024),
+      );
+      final signatureBytes = base64.decode(signatureText.trim());
+      final isManifestTrusted =
+          await _platform.invokeMethod<bool>('verifyReleaseManifest', {
+            'manifest': Uint8List.fromList(manifestBytes),
+            'signature': Uint8List.fromList(signatureBytes),
+          }) ??
+          false;
+      if (!isManifestTrusted) {
+        throw const FormatException(
+          'The release manifest signature is invalid.',
         );
-        if (manifestUrl == null || manifestUrl.scheme != 'https') {
-          throw const FormatException(
-            'The release version manifest URL is invalid.',
-          );
-        }
-        final manifestRequest = await client.getUrl(manifestUrl);
-        manifestRequest.headers
-          ..set(HttpHeaders.acceptHeader, 'application/octet-stream')
-          ..set(HttpHeaders.userAgentHeader, 'WoL-Android-App');
-        final manifestResponse = await manifestRequest.close().timeout(
-          const Duration(seconds: 30),
-        );
-        if (manifestResponse.statusCode != HttpStatus.ok) {
-          throw HttpException(
-            'GitHub returned HTTP ${manifestResponse.statusCode} while reading release metadata.',
-          );
-        }
-        final manifestText = await utf8.decoder.bind(manifestResponse).join();
-        final manifest = jsonDecode(manifestText);
-        if (manifest is! Map<String, dynamic> || manifest['tag'] != tag) {
-          throw const FormatException(
-            'The GitHub release version manifest is invalid.',
-          );
-        }
-        latestVersionCode = _toInt(manifest['buildNumber']);
       }
+
+      final manifest = jsonDecode(utf8.decode(manifestBytes));
+      if (manifest is! Map<String, dynamic>) {
+        throw const FormatException('The signed release manifest is invalid.');
+      }
+
+      final releaseVersionName = tag.replaceFirst(RegExp(r'^v'), '');
+      final versionCode = _toInt(manifest['buildNumber']);
+      final apkSize = _toInt(manifest['apkSize']);
+      final apkSha256 = manifest['apkSha256']?.toString().toLowerCase() ?? '';
+      final releaseCertificate =
+          manifest['signingCertificateSha256']?.toString().toLowerCase() ?? '';
+      if (manifest['tag'] != tag ||
+          manifest['version'] != releaseVersionName ||
+          manifest['packageName'] != _packageName ||
+          manifest['apkFileName'] != assetName ||
+          releaseCertificate != _releaseCertificateSha256 ||
+          versionCode <= 0 ||
+          apkSize <= 0 ||
+          !_sha256Pattern.hasMatch(apkSha256) ||
+          _toInt(apkAsset['size']) != apkSize) {
+        throw const FormatException(
+          'The signed release manifest does not match the GitHub release.',
+        );
+      }
+
       final installedParts = _versionParts(installedVersion);
       final comparison = installedParts == null
           ? 1
           : _compareVersions(releaseVersion, installedParts);
       if (comparison < 0 ||
-          (comparison == 0 && latestVersionCode <= installedVersionCode)) {
+          (comparison == 0 && versionCode <= installedVersionCode)) {
         return null;
       }
 
       return AppUpdateRelease(
         tag: tag,
-        version: tag.replaceFirst(RegExp(r'^v'), ''),
-        versionCode: latestVersionCode,
+        version: releaseVersionName,
+        versionCode: versionCode,
         releaseNotes: decoded['body']?.toString().trim() ?? '',
         downloadUrl: downloadUrl,
         fileName: assetName,
-        fileSize: _toInt(apkAsset['size']),
+        fileSize: apkSize,
+        sha256: apkSha256,
       );
     } finally {
       client.close(force: true);
@@ -168,6 +206,17 @@ class AppUpdateService {
     AppUpdateRelease release, {
     required void Function(int receivedBytes, int totalBytes) onProgress,
   }) async {
+    final expectedUrl = _releaseAssetUrl(
+      release.downloadUrl.toString(),
+      release.tag,
+      release.fileName,
+    );
+    if (expectedUrl != release.downloadUrl ||
+        !_sha256Pattern.hasMatch(release.sha256) ||
+        release.fileSize <= 0) {
+      throw const FormatException('The signed release information is invalid.');
+    }
+
     final cachePath = await _platform.invokeMethod<String>('getCacheDir');
     if (cachePath == null || cachePath.isEmpty) {
       throw const FileSystemException(
@@ -186,39 +235,41 @@ class AppUpdateService {
     final client = _createHttpClient()
       ..connectionTimeout = const Duration(seconds: 30);
     try {
-      final request = await client.getUrl(release.downloadUrl);
-      request.headers.set(HttpHeaders.userAgentHeader, 'WoL-Android-App');
-      request.headers.set(HttpHeaders.acceptHeader, 'application/octet-stream');
-      final response = await request.close().timeout(
-        const Duration(minutes: 2),
+      final response = await _openReleaseAsset(
+        client,
+        release.downloadUrl,
+        timeout: const Duration(minutes: 2),
       );
-      if (response.statusCode != HttpStatus.ok) {
-        throw HttpException(
-          'GitHub returned HTTP ${response.statusCode} while downloading the update.',
-          uri: release.downloadUrl,
-        );
-      }
 
-      final totalBytes = response.contentLength > 0
-          ? response.contentLength
-          : release.fileSize;
-      var receivedBytes = 0;
       final sink = file.openWrite();
+      var receivedBytes = 0;
       try {
         await for (final chunk in response) {
           sink.add(chunk);
           receivedBytes += chunk.length;
-          onProgress(receivedBytes, totalBytes);
+          onProgress(receivedBytes, release.fileSize);
         }
         await sink.flush();
       } finally {
         await sink.close();
       }
 
-      if (receivedBytes == 0 ||
-          (release.fileSize > 0 && receivedBytes != release.fileSize)) {
-        await file.delete().catchError((_) => file);
+      if (receivedBytes != release.fileSize) {
         throw const FileSystemException('The downloaded APK is incomplete.');
+      }
+
+      final isApkTrusted =
+          await _platform.invokeMethod<bool>('verifyUpdateApk', {
+            'path': file.path,
+            'sha256': release.sha256,
+            'version': release.version,
+            'versionCode': release.versionCode,
+          }) ??
+          false;
+      if (!isApkTrusted) {
+        throw const FileSystemException(
+          'The downloaded APK failed release verification.',
+        );
       }
       return file.path;
     } catch (_) {
@@ -236,11 +287,107 @@ class AppUpdateService {
     await _platform.invokeMethod<void>('openInstallPermissionSettings');
   }
 
-  Future<bool> installApk(String path) async =>
+  Future<bool> installApk(String path, AppUpdateRelease release) async =>
       await _platform.invokeMethod<bool>('installApk', <String, Object>{
         'path': path,
+        'sha256': release.sha256,
+        'version': release.version,
+        'versionCode': release.versionCode,
       }) ??
       false;
+
+  static Map<String, dynamic>? _findAsset(List assets, String name) {
+    for (final asset in assets) {
+      if (asset is Map<String, dynamic> && asset['name'] == name) return asset;
+    }
+    return null;
+  }
+
+  static Uri _releaseAssetUrl(Object? value, String tag, String fileName) {
+    final uri = Uri.tryParse(value?.toString() ?? '');
+    final expectedPath = '/$_repository/releases/download/$tag/$fileName';
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host != 'github.com' ||
+        uri.userInfo.isNotEmpty ||
+        (uri.hasPort && uri.port != 443) ||
+        uri.path != expectedPath ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      throw const FormatException('The GitHub release asset URL is invalid.');
+    }
+    return uri;
+  }
+
+  static Future<Uint8List> _readReleaseAsset(
+    HttpClient client,
+    Uri uri, {
+    required int maxBytes,
+  }) async {
+    final response = await _openReleaseAsset(
+      client,
+      uri,
+      timeout: const Duration(seconds: 30),
+    );
+
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response) {
+      if (bytes.length + chunk.length > maxBytes) {
+        throw const FormatException('A release metadata asset is too large.');
+      }
+      bytes.add(chunk);
+    }
+    return bytes.takeBytes();
+  }
+
+  static Future<HttpClientResponse> _openReleaseAsset(
+    HttpClient client,
+    Uri uri, {
+    required Duration timeout,
+  }) async {
+    var currentUri = uri;
+    for (var redirectCount = 0; redirectCount <= 3; redirectCount++) {
+      if (currentUri.scheme != 'https' ||
+          !_releaseAssetHosts.contains(currentUri.host) ||
+          currentUri.userInfo.isNotEmpty ||
+          (currentUri.hasPort && currentUri.port != 443)) {
+        throw const FormatException(
+          'The GitHub asset redirected to an untrusted host.',
+        );
+      }
+
+      final request = await client.getUrl(currentUri);
+      request.followRedirects = false;
+      request.headers
+        ..set(HttpHeaders.acceptHeader, 'application/octet-stream')
+        ..set(HttpHeaders.userAgentHeader, 'WoL-Android-App');
+      final response = await request.close().timeout(timeout);
+      if (response.statusCode == HttpStatus.ok) return response;
+
+      const redirectStatuses = {
+        HttpStatus.movedPermanently,
+        HttpStatus.found,
+        HttpStatus.seeOther,
+        HttpStatus.temporaryRedirect,
+        HttpStatus.permanentRedirect,
+      };
+      if (!redirectStatuses.contains(response.statusCode)) {
+        throw HttpException(
+          'GitHub returned HTTP ${response.statusCode} while reading a release asset.',
+          uri: currentUri,
+        );
+      }
+
+      final location = response.headers.value(HttpHeaders.locationHeader);
+      await response.drain<void>();
+      if (location == null) {
+        throw const HttpException('The GitHub release redirect is incomplete.');
+      }
+      currentUri = currentUri.resolve(location);
+    }
+
+    throw const HttpException('The GitHub release redirected too many times.');
+  }
 
   static List<int>? _versionParts(String value) {
     final match = _versionPattern.firstMatch(value.trim());

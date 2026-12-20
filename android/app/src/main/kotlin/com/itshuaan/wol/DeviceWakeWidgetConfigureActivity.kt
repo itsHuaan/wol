@@ -2,6 +2,7 @@ package com.itshuaan.wol
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
@@ -22,6 +23,14 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
             AppWidgetManager.INVALID_APPWIDGET_ID,
         )
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            finish()
+            return
+        }
+
+        val widgetProvider = ComponentName(this, DeviceWakeWidgetProvider::class.java)
+        val configuredProvider = AppWidgetManager.getInstance(this)
+            .getAppWidgetInfo(appWidgetId)?.provider
+        if (configuredProvider != widgetProvider) {
             finish()
             return
         }
