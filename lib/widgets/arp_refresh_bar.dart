@@ -48,7 +48,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
       isLoading: _isRefreshing,
       tooltip: 'Refresh ARP cache',
       onPressed: _isRefreshing ? null : _handleRefresh,
-      child: Text(_isRefreshing ? 'Refreshing...' : 'Refresh'),
+      child: Text(_isRefreshing ? 'Refreshing' : 'Refresh'),
     );
 
     return OneUiCard(
