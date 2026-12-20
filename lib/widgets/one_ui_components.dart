@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
+
 import 'package:flutter_svg/flutter_svg.dart';
 
 /// Real top-level destinations mapped from existing app workflows.
@@ -51,10 +52,7 @@ class OneUiNavShell extends StatelessWidget {
       builder: (context, constraints) {
         final isTablet = constraints.maxWidth >= OneUiBreakpoints.tablet;
         final isDesktop = constraints.maxWidth >= OneUiBreakpoints.desktop;
-        final showBottomBar =
-            !isTablet &&
-            showMobileBottomNav &&
-            constraints.maxHeight >= OneUiBreakpoints.ultraShortWindow;
+        final showBottomBar = !isTablet && showMobileBottomNav;
 
         if (isTablet) {
           return Row(
