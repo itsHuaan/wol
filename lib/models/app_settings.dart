@@ -1,7 +1,25 @@
 import 'wake_mode.dart';
 
+enum AppThemeMode {
+  system,
+  dark,
+  light;
+
+  String get wireValue => name;
+
+  static AppThemeMode fromString(String? value) {
+    return switch (value?.toLowerCase()) {
+      'dark' => AppThemeMode.dark,
+      'light' => AppThemeMode.light,
+      'device' || 'system' => AppThemeMode.system,
+      _ => AppThemeMode.system,
+    };
+  }
+}
+
 class AppSettings {
   const AppSettings({
+    this.themeMode = AppThemeMode.system,
     this.syncArpWithWake = false,
     this.lastArpRefresh,
     this.defaultWakeMode = WakeMode.magic,
@@ -17,6 +35,8 @@ class AppSettings {
     this.internalRouterUser = 'admin',
     this.internalRouterPassword = '',
   });
+
+  final AppThemeMode themeMode;
 
   /// Mirrors SettingsContext.jsx `syncArpWithWake`.
   final bool syncArpWithWake;
@@ -47,6 +67,7 @@ class AppSettings {
       routerPasswordFor(internal).isNotEmpty;
 
   AppSettings copyWith({
+    AppThemeMode? themeMode,
     bool? syncArpWithWake,
     DateTime? lastArpRefresh,
     bool clearLastArpRefresh = false,
@@ -64,6 +85,7 @@ class AppSettings {
     String? internalRouterPassword,
   }) {
     return AppSettings(
+      themeMode: themeMode ?? this.themeMode,
       syncArpWithWake: syncArpWithWake ?? this.syncArpWithWake,
       lastArpRefresh:
           clearLastArpRefresh ? null : (lastArpRefresh ?? this.lastArpRefresh),
@@ -84,6 +106,7 @@ class AppSettings {
 
   Map<String, dynamic> toJson() {
     return {
+      'themeMode': themeMode.wireValue,
       'syncArpWithWake': syncArpWithWake,
       if (lastArpRefresh != null)
         'lastArpRefresh': lastArpRefresh!.toIso8601String(),
@@ -114,6 +137,7 @@ class AppSettings {
         : int.tryParse(json['requestTimeoutSeconds']?.toString() ?? '') ?? 10;
 
     return AppSettings(
+      themeMode: AppThemeMode.fromString(json['themeMode']?.toString()),
       syncArpWithWake: json['syncArpWithWake'] == true,
       lastArpRefresh: json['lastArpRefresh'] != null
           ? DateTime.tryParse(json['lastArpRefresh'].toString())

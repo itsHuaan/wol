@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/app_settings.dart';
+
 /// Legacy tokens retained for compatibility while widgets migrate to
 /// [OneUiColors] via `context.oneUi`.
 abstract final class AppColors {
@@ -243,6 +245,14 @@ class OneUiColors extends ThemeExtension<OneUiColors> {
       switchThumb: Color.lerp(switchThumb, other.switchThumb, t)!,
     );
   }
+}
+
+extension AppThemeModeTheme on AppThemeMode {
+  ThemeMode get materialThemeMode => switch (this) {
+    AppThemeMode.system => ThemeMode.system,
+    AppThemeMode.dark => ThemeMode.dark,
+    AppThemeMode.light => ThemeMode.light,
+  };
 }
 
 extension OneUiThemeContext on BuildContext {

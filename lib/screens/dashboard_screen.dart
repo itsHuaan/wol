@@ -34,6 +34,7 @@ class DashboardScreen extends StatefulWidget {
     required this.wolService,
     required this.discoveryService,
     required this.toastController,
+    this.onThemeModeChanged,
   });
 
   final DeviceRepository deviceRepository;
@@ -41,6 +42,7 @@ class DashboardScreen extends StatefulWidget {
   final WolService wolService;
   final NetworkDiscoveryService discoveryService;
   final ToastController toastController;
+  final ValueChanged<AppThemeMode>? onThemeModeChanged;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -95,6 +97,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       ]);
       if (!mounted) return;
       final devices = results[0] as List<Device>;
+      final loadedSettings = results[1] as AppSettings;
       final savedSelectedDeviceId = results[2] as String?;
       final selectedDeviceId =
           devices.any((device) => device.id == savedSelectedDeviceId)
@@ -103,8 +106,12 @@ class _DashboardScreenState extends State<DashboardScreen>
       setState(() {
         _devices = devices;
         _selectedDeviceId = selectedDeviceId;
-        _settings = results[1] as AppSettings;
+        _settings = loadedSettings;
+        if (_activeDestination == OneUiNavDestination.devices) {
+          _settingsPageRevision++;
+        }
       });
+      widget.onThemeModeChanged?.call(loadedSettings.themeMode);
       if (savedSelectedDeviceId != null && selectedDeviceId == null) {
         await _saveSelectedDeviceId(null);
       }
@@ -577,10 +584,19 @@ class _DashboardScreenState extends State<DashboardScreen>
                     initialSettings: _settings,
                     showUpdateChecker: Platform.isAndroid,
                     onCheckForUpdates: _checkForAppUpdates,
+                    onThemeModeChanged: widget.onThemeModeChanged,
+                    onAutoSave: (updated) async {
+                      await widget.settingsRepository.saveSettings(updated);
+                      if (mounted) {
+                        setState(() => _settings = updated);
+                        widget.onThemeModeChanged?.call(updated.themeMode);
+                      }
+                    },
                     onSave: (updated) async {
                       await widget.settingsRepository.saveSettings(updated);
                       if (mounted) {
                         setState(() => _settings = updated);
+                        widget.onThemeModeChanged?.call(updated.themeMode);
                         widget.toastController.success('Settings saved');
                       }
                     },

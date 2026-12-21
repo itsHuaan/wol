@@ -841,29 +841,41 @@ class OneUiSegmentedControl<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: SegmentedButton<T>(
-        segments: [
-          for (final option in options)
-            ButtonSegment<T>(
-              value: option.value,
-              label: Text(
-                option.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compactPadding = constraints.maxWidth < 300;
+        return SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<T>(
+            style: ButtonStyle(
+              padding: WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: compactPadding ? 6 : 12),
               ),
-              icon: option.icon == null ? null : Icon(option.icon),
             ),
-        ],
-        selected: {value},
-        showSelectedIcon: false,
-        onSelectionChanged: enabled
-            ? (selection) {
-                if (selection.isNotEmpty) onChanged(selection.first);
-              }
-            : null,
-      ),
+            segments: [
+              for (final option in options)
+                ButtonSegment<T>(
+                  value: option.value,
+                  label: Text(
+                    option.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  icon: option.icon == null
+                      ? null
+                      : Icon(option.icon, size: 18),
+                ),
+            ],
+            selected: {value},
+            showSelectedIcon: false,
+            onSelectionChanged: enabled
+                ? (selection) {
+                    if (selection.isNotEmpty) onChanged(selection.first);
+                  }
+                : null,
+          ),
+        );
+      },
     );
   }
 }

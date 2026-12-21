@@ -1,5 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'models/app_settings.dart';
 import 'repositories/device_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'screens/dashboard_screen.dart';
@@ -36,6 +38,12 @@ class WolApp extends StatefulWidget {
 
 class _WolAppState extends State<WolApp> {
   final ToastController _toastController = ToastController();
+  AppThemeMode _themeMode = AppThemeMode.system;
+
+  void _handleThemeModeChanged(AppThemeMode mode) {
+    if (_themeMode == mode || !mounted) return;
+    setState(() => _themeMode = mode);
+  }
 
   @override
   void dispose() {
@@ -50,11 +58,27 @@ class _WolAppState extends State<WolApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
+      themeMode: _themeMode.materialThemeMode,
       builder: (context, child) {
-        return ToastOverlay(
-          controller: _toastController,
-          child: child ?? const SizedBox.shrink(),
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final overlayStyle = SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: theme.colorScheme.surfaceContainer,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarIconBrightness: isDark
+              ? Brightness.light
+              : Brightness.dark,
+          systemNavigationBarContrastEnforced: false,
+        );
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlayStyle,
+          child: ToastOverlay(
+            controller: _toastController,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
       home: DashboardScreen(
@@ -63,6 +87,7 @@ class _WolAppState extends State<WolApp> {
         wolService: widget.wolService,
         discoveryService: widget.discoveryService,
         toastController: _toastController,
+        onThemeModeChanged: _handleThemeModeChanged,
       ),
     );
   }
