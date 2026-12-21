@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'models/app_settings.dart';
+import 'models/device.dart';
 import 'repositories/device_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'screens/dashboard_screen.dart';
@@ -13,6 +14,63 @@ import 'widgets/toast_overlay.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(WolApp());
+}
+
+/// Headless entrypoint used by Android home-screen widget wake requests.
+///
+/// The widget starts a short-lived Flutter engine so it can execute the same
+/// repository, settings, and [WolService] path used by the dashboard without
+/// bringing the app UI to the foreground.
+@pragma('vm:entry-point')
+Future<void> widgetWakeEntrypoint() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('com.itshuaan.wol/widget_background');
+  final deviceRepository = DeviceRepository();
+  final settingsRepository = SettingsRepository();
+  final wolService = WolService();
+
+  channel.setMethodCallHandler((call) async {
+    if (call.method != 'wakeDevice') {
+      throw MissingPluginException('Unsupported widget method ${call.method}');
+    }
+
+    final deviceId = (call.arguments as Map?)?['deviceId']?.toString();
+    if (deviceId == null || deviceId.isEmpty) {
+      return const {'success': false, 'message': 'Widget device is missing'};
+    }
+
+    try {
+      final devices = await deviceRepository.loadDevices();
+      Device? device;
+      for (final candidate in devices) {
+        if (candidate.id == deviceId) {
+          device = candidate;
+          break;
+        }
+      }
+      if (device == null) {
+        return const {'success': false, 'message': 'Device is no longer saved'};
+      }
+
+      final settings = await settingsRepository.loadSettings();
+      final result = await wolService.wakeDevice(device, settings: settings);
+      await deviceRepository.recordWake(device.id, at: result.transmittedAt);
+      return {
+        'success': true,
+        'message':
+            'Wake packet sent to ${result.resolvedAddress}:${result.port}',
+      };
+    } catch (error) {
+      final message = error.toString().trim();
+      return {
+        'success': false,
+        'message': message.isEmpty ? 'Wake request failed' : message,
+      };
+    }
+  });
+
+  // The Android service waits for this handshake before invoking wakeDevice.
+  await channel.invokeMethod<void>('engineReady');
 }
 
 class WolApp extends StatefulWidget {

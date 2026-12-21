@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#a5c9f8</color>
+    <color name="widget_config_background">#F5F6FA</color>
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_primary">#315DA8</color>
+    <color name="widget_primary_container">#DCE6FB</color>
+    <color name="widget_text">#171B24</color>
+    <color name="widget_text_secondary">#5F6877</color>
+    <color name="widget_outline">#D3D9E4</color>
+    <color name="widget_on_primary">#FFFFFF</color>
+    <color name="widget_success">#2E7654</color>
+    <color name="widget_error">#B23B42</color>
 </resources>

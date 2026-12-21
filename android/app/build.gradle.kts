@@ -51,10 +51,12 @@ android {
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".debug"
+            manifestPlaceholders["appName"] = "WoL Dev"
         }
         release {
             // CI supplies android/key.properties. Never emit a release artifact
             // signed with the debug key when release credentials are missing.
+            manifestPlaceholders["appName"] = "WoL"
             signingConfig = if (signingPropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {

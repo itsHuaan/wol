@@ -1,3 +1,4 @@
 <resources>
+    <string name="device_wake_widget_label">WoL device</string>
     <string name="device_wake_widget_description">Tap to wake a saved computer.</string>
 </resources>
