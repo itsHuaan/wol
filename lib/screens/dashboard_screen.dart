@@ -583,6 +583,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                     key: ValueKey(_settingsPageRevision),
                     initialSettings: _settings,
                     showUpdateChecker: Platform.isAndroid,
+                    showDeviceTransfer: Platform.isAndroid,
+                    deviceRepository: widget.deviceRepository,
+                    onDevicesChanged: _refreshDevices,
                     onCheckForUpdates: _checkForAppUpdates,
                     onThemeModeChanged: widget.onThemeModeChanged,
                     onAutoSave: (updated) async {

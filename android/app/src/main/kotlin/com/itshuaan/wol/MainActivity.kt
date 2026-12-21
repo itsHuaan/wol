@@ -13,6 +13,8 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     private var widgetWakeChannel: MethodChannel? = null
     private var pendingWidgetWakeDeviceId: String? = null
+    private var pendingDeviceFileResult: MethodChannel.Result? = null
+    private var pendingDeviceExportJson: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -44,6 +46,14 @@ class MainActivity : FlutterActivity() {
                         "refreshDeviceWidgets" -> {
                             DeviceWakeWidgetProvider.updateAll(applicationContext)
                             result.success(null)
+                        }
+                        "exportDevices" -> {
+                            val json = call.argument<String>("json")
+                                ?: throw IllegalArgumentException("Device export data is missing")
+                            beginDeviceFileRequest(result, json, REQUEST_EXPORT_DEVICES)
+                        }
+                        "importDevices" -> {
+                            beginDeviceFileRequest(result, null, REQUEST_IMPORT_DEVICES)
                         }
                         "getAppInfo" -> {
                             @Suppress("DEPRECATION")
@@ -129,6 +139,78 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    @Deprecated("Deprecated in Android SDK; kept for ACTION_OPEN_DOCUMENT compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_EXPORT_DEVICES && requestCode != REQUEST_IMPORT_DEVICES) {
+            return
+        }
+
+        val result = pendingDeviceFileResult ?: return
+        val exportJson = pendingDeviceExportJson
+        pendingDeviceFileResult = null
+        pendingDeviceExportJson = null
+
+        if (resultCode != RESULT_OK) {
+            result.success(if (requestCode == REQUEST_EXPORT_DEVICES) false else null)
+            return
+        }
+
+        try {
+            val uri = data?.data ?: throw IllegalArgumentException("No file was selected")
+            if (requestCode == REQUEST_EXPORT_DEVICES) {
+                val json = exportJson ?: throw IllegalStateException("Device export data was lost")
+                val output = contentResolver.openOutputStream(uri, "wt")
+                    ?: throw IllegalStateException("Could not open the selected file")
+                output.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                result.success(true)
+            } else {
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Could not open the selected file")
+                val json = input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                result.success(json)
+            }
+        } catch (error: Exception) {
+            result.error("DEVICE_FILE_ERROR", error.message, null)
+        }
+    }
+
+    private fun beginDeviceFileRequest(
+        result: MethodChannel.Result,
+        exportJson: String?,
+        requestCode: Int,
+    ) {
+        if (pendingDeviceFileResult != null) {
+            throw IllegalStateException("Another device file request is already open")
+        }
+
+        val intent = if (requestCode == REQUEST_EXPORT_DEVICES) {
+            Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_TITLE, "wol-devices.json")
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+        } else {
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/json", "text/plain"))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+
+        pendingDeviceFileResult = result
+        pendingDeviceExportJson = exportJson
+        try {
+            startActivityForResult(intent, requestCode)
+        } catch (error: Exception) {
+            pendingDeviceFileResult = null
+            pendingDeviceExportJson = null
+            throw error
+        }
+    }
+
     private fun captureWidgetWakeRequest(intent: Intent?): Boolean {
         if (intent?.action != DeviceWakeWidgetProvider.ACTION_WAKE_DEVICE) return false
         val deviceId = intent.getStringExtra(DeviceWakeWidgetProvider.EXTRA_DEVICE_ID)
@@ -174,5 +256,10 @@ class MainActivity : FlutterActivity() {
             expectedVersion,
             expectedVersionCode,
         )
+    }
+
+    companion object {
+        private const val REQUEST_EXPORT_DEVICES = 7311
+        private const val REQUEST_IMPORT_DEVICES = 7312
     }
 }

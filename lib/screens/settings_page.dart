@@ -2,12 +2,16 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/app_settings.dart';
+import '../repositories/device_repository.dart';
 import '../services/app_update_service.dart';
+import '../services/device_transfer_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/network_validators.dart';
 import '../widgets/one_ui_components.dart';
 import '../widgets/wol_button.dart';
 import '../widgets/wol_input.dart';
+
+enum _DeviceTransferAction { export, import }
 
 /// Navigates to the dedicated Settings page.
 Future<void> openSettingsPage({
@@ -17,6 +21,9 @@ Future<void> openSettingsPage({
   Future<void> Function(AppSettings updated)? onAutoSave,
   required Future<void> Function() onCheckForUpdates,
   required bool showUpdateChecker,
+  DeviceRepository? deviceRepository,
+  bool showDeviceTransfer = false,
+  Future<void> Function()? onDevicesChanged,
   ValueChanged<AppThemeMode>? onThemeModeChanged,
   ValueChanged<OneUiNavDestination>? onNavigate,
 }) async {
@@ -28,6 +35,9 @@ Future<void> openSettingsPage({
         onAutoSave: onAutoSave,
         onCheckForUpdates: onCheckForUpdates,
         showUpdateChecker: showUpdateChecker,
+        deviceRepository: deviceRepository,
+        showDeviceTransfer: showDeviceTransfer,
+        onDevicesChanged: onDevicesChanged,
         onThemeModeChanged: onThemeModeChanged,
         onNavigate: onNavigate,
       ),
@@ -36,7 +46,7 @@ Future<void> openSettingsPage({
 }
 
 /// Dedicated Samsung One UI-inspired page for theme, router profiles,
-/// security, and app updates.
+/// security, device backup, and app updates.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
@@ -45,6 +55,9 @@ class SettingsPage extends StatefulWidget {
     this.onAutoSave,
     required this.onCheckForUpdates,
     required this.showUpdateChecker,
+    this.deviceRepository,
+    this.showDeviceTransfer = false,
+    this.onDevicesChanged,
     this.onThemeModeChanged,
     this.onNavigate,
     this.embedded = false,
@@ -57,6 +70,9 @@ class SettingsPage extends StatefulWidget {
   final Future<void> Function(AppSettings updated)? onAutoSave;
   final Future<void> Function() onCheckForUpdates;
   final bool showUpdateChecker;
+  final DeviceRepository? deviceRepository;
+  final bool showDeviceTransfer;
+  final Future<void> Function()? onDevicesChanged;
   final ValueChanged<AppThemeMode>? onThemeModeChanged;
   final ValueChanged<OneUiNavDestination>? onNavigate;
   final bool embedded;
@@ -75,6 +91,9 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _hasRouterChanges = false;
   bool _isSaving = false;
   bool _isCheckingForUpdates = false;
+  _DeviceTransferAction? _activeDeviceTransfer;
+  String? _deviceTransferNotice;
+  bool _deviceTransferNoticeIsError = false;
   int _autoSaveSeq = 0;
   late final TextEditingController _lanRouterHostController;
   late final TextEditingController _lanRouterUserController;
@@ -307,6 +326,113 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  Future<void> _exportDevices() async {
+    final repository = widget.deviceRepository;
+    if (repository == null || _activeDeviceTransfer != null) return;
+    setState(() {
+      _activeDeviceTransfer = _DeviceTransferAction.export;
+      _deviceTransferNotice = null;
+    });
+    try {
+      final devices = await repository.loadDevices();
+      final exported = await DeviceTransferService().exportDevices(devices);
+      if (mounted && exported) {
+        setState(() {
+          _deviceTransferNotice =
+              'Exported ${devices.length} saved device${devices.length == 1 ? '' : 's'}.';
+          _deviceTransferNoticeIsError = false;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _deviceTransferNotice =
+              'Could not export devices: ${_transferErrorText(error)}';
+          _deviceTransferNoticeIsError = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _activeDeviceTransfer = null);
+    }
+  }
+
+  Future<void> _importDevices() async {
+    final repository = widget.deviceRepository;
+    if (repository == null || _activeDeviceTransfer != null) return;
+    setState(() {
+      _activeDeviceTransfer = _DeviceTransferAction.import;
+      _deviceTransferNotice = null;
+    });
+    try {
+      final imported = await DeviceTransferService().importDevices();
+      if (!mounted || imported == null) return;
+      final existing = await repository.loadDevices();
+      final replace = await _chooseDeviceImportMode(
+        imported.length,
+        existing.length,
+      );
+      if (!mounted || replace == null) return;
+      await DeviceTransferService.applyDevices(
+        repository: repository,
+        imported: imported,
+        replace: replace,
+      );
+      await widget.onDevicesChanged?.call();
+      if (mounted) {
+        setState(() {
+          _deviceTransferNotice = replace
+              ? 'Replaced the saved list with ${imported.length} device${imported.length == 1 ? '' : 's'}.'
+              : 'Merged ${imported.length} device${imported.length == 1 ? '' : 's'} by device ID.';
+          _deviceTransferNoticeIsError = false;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _deviceTransferNotice =
+              'Could not import devices: ${_transferErrorText(error)}';
+          _deviceTransferNoticeIsError = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _activeDeviceTransfer = null);
+    }
+  }
+
+  Future<bool?> _chooseDeviceImportMode(int count, int existingCount) {
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Import devices'),
+        content: Text(
+          'The file contains $count device${count == 1 ? '' : 's'}; you have $existingCount saved. Merge overwrites matching IDs and keeps the other saved devices. Replace all removes devices not in the file.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Merge'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Replace all'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _transferErrorText(Object error) {
+    if (error is FormatException) return error.message;
+    if (error is PlatformException && error.message?.isNotEmpty == true) {
+      return error.message!;
+    }
+    return error.toString();
+  }
+
   void _handleDestination(OneUiNavDestination destination) {
     if (destination == OneUiNavDestination.settings) return;
     if (widget.onNavigate != null) {
@@ -417,7 +543,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 showBackButton: widget.showBackButton ?? !hasRailOrSidebar,
                 onBack: _isSaving ? null : _closePage,
                 title: 'Settings',
-                subtitle: 'Configure theme, router profiles, and updates.',
+                subtitle: 'Configure theme, router profiles, device backup, and updates.',
                 children: [
                   const OneUiSectionHeader(
                     title: 'Theme',
@@ -450,8 +576,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 20),
                   const OneUiSectionHeader(
                     title: 'Router integration',
-                    subtitle:
-                        'Each device uses the router profile matching its LAN or WAN scope.',
+                    subtitle: 'Each device uses the router profile matching its LAN or WAN scope.',
                   ),
                   OneUiCard(
                     child: Column(
@@ -568,8 +693,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       OneUiListRow(
                         leadingIcon: Icons.verified_user_outlined,
                         title: 'Allow self-signed HTTPS certificates',
-                        subtitle:
-                            'Enable only for trusted local router HTTPS without a CA cert.',
+                        subtitle: 'Enable only for trusted local router HTTPS without a CA cert.',
                         onTap: () => _autoSaveSetting(
                           routerInsecureTls: !_routerInsecureTls,
                         ),
@@ -583,6 +707,68 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ],
                   ),
+                  if (widget.showDeviceTransfer &&
+                      widget.deviceRepository != null) ...[
+                    const SizedBox(height: 20),
+                    const OneUiSectionHeader(
+                      title: 'Device backup',
+                      subtitle:
+                          'Move saved device configurations between installs.',
+                    ),
+                    OneUiGroupedCard(
+                      children: [
+                        OneUiListRow(
+                          leadingIcon: Icons.file_upload_outlined,
+                          title: 'Export devices',
+                          subtitle: 'Save your devices as a JSON file.',
+                          onTap: _activeDeviceTransfer == null
+                              ? _exportDevices
+                              : null,
+                          trailing: WolButton(
+                            variant: WolButtonVariant.secondary,
+                            size: WolButtonSize.sm,
+                            isLoading:
+                                _activeDeviceTransfer ==
+                                _DeviceTransferAction.export,
+                            onPressed: _activeDeviceTransfer == null
+                                ? _exportDevices
+                                : null,
+                            child: const Text('Export'),
+                          ),
+                        ),
+                        OneUiListRow(
+                          leadingIcon: Icons.file_download_outlined,
+                          title: 'Import devices',
+                          subtitle:
+                              'Merge by device ID or replace the saved list.',
+                          onTap: _activeDeviceTransfer == null
+                              ? _importDevices
+                              : null,
+                          trailing: WolButton(
+                            variant: WolButtonVariant.secondary,
+                            size: WolButtonSize.sm,
+                            isLoading:
+                                _activeDeviceTransfer ==
+                                _DeviceTransferAction.import,
+                            onPressed: _activeDeviceTransfer == null
+                                ? _importDevices
+                                : null,
+                            child: const Text('Import'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_deviceTransferNotice != null) ...[
+                      const SizedBox(height: 10),
+                      OneUiInfoBanner(
+                        message: _deviceTransferNotice!,
+                        icon: _deviceTransferNoticeIsError
+                            ? Icons.error_outline_rounded
+                            : Icons.check_circle_outline_rounded,
+                        isError: _deviceTransferNoticeIsError,
+                      ),
+                    ],
+                  ],
                   if (widget.showUpdateChecker) ...[
                     const SizedBox(height: 20),
                     const OneUiSectionHeader(title: 'Updates'),
@@ -591,7 +777,8 @@ class _SettingsPageState extends State<SettingsPage> {
                         OneUiListRow(
                           leadingIcon: Icons.system_update_alt_rounded,
                           title: 'Check for Updates',
-                          subtitle: 'Look for newer Android releases on GitHub.',
+                          subtitle:
+                              'Look for newer Android releases on GitHub.',
                           onTap: _isCheckingForUpdates
                               ? null
                               : _checkForUpdates,
