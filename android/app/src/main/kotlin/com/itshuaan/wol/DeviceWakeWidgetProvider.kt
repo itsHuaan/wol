@@ -19,6 +19,7 @@ import androidx.annotation.ColorRes
 import androidx.annotation.LayoutRes
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -56,7 +57,7 @@ enum class WidgetWakeState {
     FAILURE,
 }
 
-class DeviceWakeWidgetProvider : AppWidgetProvider() {
+open class DeviceWakeWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == ACTION_RESET_STATUS) {
@@ -107,11 +108,15 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
                 if (preferences.contains(showHostKey(oldId))) {
                     putBoolean(showHostKey(newId), preferences.getBoolean(showHostKey(oldId), true))
                 }
+                if (preferences.contains(fullModeKey(oldId))) {
+                    putBoolean(fullModeKey(newId), preferences.getBoolean(fullModeKey(oldId), false))
+                }
                 putString(wakeTokenKey(newId), UUID.randomUUID().toString())
                 putString(statusKey(newId), STATUS_IDLE)
                 remove(statusTimeKey(newId))
                 remove(deviceKey(oldId))
                 remove(showHostKey(oldId))
+                remove(fullModeKey(oldId))
                 remove(wakeTokenKey(oldId))
                 remove(statusKey(oldId))
                 remove(statusTimeKey(oldId))
@@ -126,6 +131,7 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
                 cancelStatusReset(context, id)
                 remove(deviceKey(id))
                 remove(showHostKey(id))
+                remove(fullModeKey(id))
                 remove(wakeTokenKey(id))
                 remove(statusKey(id))
                 remove(statusTimeKey(id))
@@ -151,17 +157,26 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
         private const val RESULT_RESET_GRACE_MS = 3_500L
         private const val FAILURE_RESET_GRACE_MS = 10_000L
         private const val LARGE_STATUS_CARD_MIN_HEIGHT_DP = 148f
+        private const val TWO_ROW_MIN_HEIGHT_DP = 170f
+        private val WIDGET_PROVIDER_CLASSES = listOf(
+            DeviceWakeWidgetProvider::class.java.name,
+            DeviceWakeSmallWidgetProvider::class.java.name,
+            DeviceWakeTallWidgetProvider::class.java.name,
+            DeviceWakeWideWidgetProvider::class.java.name,
+            DeviceWakeSquareWidgetProvider::class.java.name,
+            DeviceWakeLargeWidgetProvider::class.java.name,
+        )
 
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(
-                ComponentName(context, DeviceWakeWidgetProvider::class.java),
-            )
+            val ids = WIDGET_PROVIDER_CLASSES.flatMap { className ->
+                manager.getAppWidgetIds(ComponentName(context.packageName, className)).toList()
+            }
             ids.forEach { updateWidget(context, manager, it) }
         }
 
         fun layoutForSize(widthDp: Float, heightDp: Float): WidgetLayout {
-            val isTall = heightDp >= 110f
+            val isTall = heightDp >= TWO_ROW_MIN_HEIGHT_DP
             return when {
                 widthDp < 110f && isTall -> WidgetLayout.TALL
                 widthDp < 110f -> WidgetLayout.SMALL
@@ -539,11 +554,7 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
             viewId: Int,
             @ColorRes colorRes: Int,
         ) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                views.setColor(viewId, "setTextColor", colorRes)
-            } else {
-                views.setTextColor(viewId, ContextCompat.getColor(context, colorRes))
-            }
+            views.setTextColor(viewId, ContextCompat.getColor(context, colorRes))
         }
 
         fun formatTarget(device: WidgetDevice, showHost: Boolean): String {
@@ -680,6 +691,7 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
             appWidgetId: Int,
             deviceId: String,
             showHost: Boolean,
+            fullMode: Boolean,
         ): Boolean {
             if (!isActiveWidget(context, appWidgetId) ||
                 readDevices(context).none { it.id == deviceId }
@@ -688,6 +700,7 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
             return context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
                 .putString(deviceKey(appWidgetId), deviceId)
                 .putBoolean(showHostKey(appWidgetId), showHost)
+                .putBoolean(fullModeKey(appWidgetId), fullMode)
                 .putString(wakeTokenKey(appWidgetId), UUID.randomUUID().toString())
                 .putString(statusKey(appWidgetId), STATUS_IDLE)
                 .remove(statusTimeKey(appWidgetId))
@@ -701,6 +714,15 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
         fun shouldShowHost(context: Context, appWidgetId: Int): Boolean =
             context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .getBoolean(showHostKey(appWidgetId), true)
+
+        fun shouldUseFullMode(context: Context, appWidgetId: Int): Boolean {
+            val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            return if (preferences.contains(fullModeKey(appWidgetId))) {
+                preferences.getBoolean(fullModeKey(appWidgetId), false)
+            } else {
+                readGlobalFullMode(context)
+            }
+        }
 
         fun isValidWakeRequest(
             context: Context,
@@ -786,11 +808,19 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
             )
         }
 
-        private fun isActiveWidget(context: Context, appWidgetId: Int): Boolean {
+        fun isActiveWidget(context: Context, appWidgetId: Int): Boolean {
             if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return false
-            val provider = ComponentName(context, DeviceWakeWidgetProvider::class.java)
-            val info = AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId)
-            return info?.provider == provider
+            val provider = AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId)?.provider
+                ?: return false
+            return provider.packageName == context.packageName &&
+                provider.className in WIDGET_PROVIDER_CLASSES
+        }
+
+        private fun readGlobalFullMode(context: Context): Boolean = try {
+            val settingsFile = File(context.filesDir, "wol_data/settings.json")
+            settingsFile.isFile && JSONObject(settingsFile.readText()).optBoolean("syncArpWithWake", false)
+        } catch (_: Exception) {
+            false
         }
 
         private fun getOrCreateWakeToken(context: Context, appWidgetId: Int): String {
@@ -846,5 +876,6 @@ class DeviceWakeWidgetProvider : AppWidgetProvider() {
         private fun wakeTokenKey(id: Int) = "wake_token_$id"
         private fun statusKey(id: Int) = "status_$id"
         private fun statusTimeKey(id: Int) = "status_time_$id"
+        private fun fullModeKey(id: Int) = "full_mode_$id"
     }
 }

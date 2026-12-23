@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="210dp" android:minHeight="56dp"
+    android:minResizeWidth="56dp" android:minResizeHeight="56dp"
+    android:maxResizeWidth="520dp" android:maxResizeHeight="320dp"
+    android:targetCellWidth="4" android:targetCellHeight="1"
+    android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0"
+    android:initialLayout="@layout/device_wake_widget_wide"
+    android:previewLayout="@layout/device_wake_widget_wide"
+    android:description="@string/device_wake_widget_description"
+    android:configure="com.itshuaan.wol.DeviceWakeWidgetConfigureActivity"
+    android:widgetFeatures="reconfigurable" android:widgetCategory="home_screen" />

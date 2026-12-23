@@ -35,6 +35,7 @@ Future<void> widgetWakeEntrypoint() async {
     }
 
     final deviceId = (call.arguments as Map?)?['deviceId']?.toString();
+    final fullMode = (call.arguments as Map?)?['fullMode'];
     if (deviceId == null || deviceId.isEmpty) {
       return const {'success': false, 'message': 'Widget device is missing'};
     }
@@ -53,7 +54,13 @@ Future<void> widgetWakeEntrypoint() async {
       }
 
       final settings = await settingsRepository.loadSettings();
-      final result = await wolService.wakeDevice(device, settings: settings);
+      final widgetSettings = fullMode is bool
+          ? settings.copyWith(syncArpWithWake: fullMode)
+          : settings;
+      final result = await wolService.wakeDevice(
+        device,
+        settings: widgetSettings,
+      );
       await deviceRepository.recordWake(device.id, at: result.transmittedAt);
       return {
         'success': true,

@@ -2,7 +2,6 @@ package com.itshuaan.wol
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
@@ -28,6 +27,7 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var selectedDeviceId: String? = null
     private var showHost: Boolean = true
+    private var fullMode: Boolean = false
     private var isReconfiguring: Boolean = false
     private var initialLayout: WidgetLayout = WidgetLayout.COMPACT
     private var previewLayout: WidgetLayout = WidgetLayout.COMPACT
@@ -43,6 +43,9 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
     private lateinit var emptyState: View
     private lateinit var optionsCard: View
     private lateinit var showHostSwitch: Switch
+    private lateinit var modeCard: View
+    private lateinit var fullModeSwitch: Switch
+    private lateinit var modeDescription: TextView
     private lateinit var confirmButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,6 +64,7 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
         isReconfiguring = existingDeviceId != null
         selectedDeviceId = existingDeviceId
         showHost = DeviceWakeWidgetProvider.shouldShowHost(this, appWidgetId)
+        fullMode = DeviceWakeWidgetProvider.shouldUseFullMode(this, appWidgetId)
         initialLayout = DeviceWakeWidgetProvider.resolveLayout(
             AppWidgetManager.getInstance(this),
             appWidgetId,
@@ -78,8 +82,7 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
 
     private fun isValidWidgetId(): Boolean {
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return false
-        val provider = ComponentName(this, DeviceWakeWidgetProvider::class.java)
-        return AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider == provider
+        return DeviceWakeWidgetProvider.isActiveWidget(this, appWidgetId)
     }
 
     private fun setupUi() {
@@ -94,6 +97,9 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
         emptyState = findViewById(R.id.config_empty_state)
         optionsCard = findViewById(R.id.config_options_card)
         showHostSwitch = findViewById(R.id.config_show_host_switch)
+        modeCard = findViewById(R.id.config_mode_card)
+        fullModeSwitch = findViewById(R.id.config_full_mode_switch)
+        modeDescription = findViewById(R.id.config_mode_description)
         confirmButton = findViewById(R.id.config_confirm_button)
 
         val isDark = (resources.configuration.uiMode and 0x30) == 0x20
@@ -139,6 +145,13 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
             showHostSwitch.isChecked = showHost
             renderPreview()
         }
+        fullModeSwitch.isChecked = fullMode
+        renderModeDescription()
+        modeCard.setOnClickListener {
+            fullMode = !fullMode
+            fullModeSwitch.isChecked = fullMode
+            renderModeDescription()
+        }
 
         confirmButton.setOnClickListener { confirmSelection() }
         renderPreviewChips()
@@ -157,9 +170,7 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
         previewChips.removeAllViews()
         val choices = buildList {
             add(WidgetLayout.SMALL to "1×1")
-            if (initialLayout == WidgetLayout.TALL) {
-                add(WidgetLayout.TALL to "1×2")
-            }
+            add(WidgetLayout.TALL to "1×2")
             add(WidgetLayout.COMPACT to "2×1")
             add(WidgetLayout.WIDE to "4×1")
             add(WidgetLayout.SQUARE to "2×2")
@@ -209,6 +220,7 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
         val hasDevices = devices.isNotEmpty()
         emptyState.visibility = if (hasDevices) View.GONE else View.VISIBLE
         optionsCard.visibility = if (hasDevices) View.VISIBLE else View.GONE
+        modeCard.visibility = if (hasDevices) View.VISIBLE else View.GONE
         openAppLink.visibility = if (hasDevices) View.VISIBLE else View.GONE
 
         if (!hasDevices) {
@@ -281,6 +293,14 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
             if (enabled) R.color.widget_on_primary else R.color.widget_text_tertiary,
         )
         confirmButton.setTextColor(textColor)
+    }
+
+    private fun renderModeDescription() {
+        modeDescription.text = if (fullMode) {
+            "Full mode · sync router port forwarding first"
+        } else {
+            "Magic packet only"
+        }
     }
 
     private fun renderPreview() {
@@ -381,7 +401,14 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
 
     private fun confirmSelection() {
         val deviceId = selectedDeviceId ?: return
-        if (!DeviceWakeWidgetProvider.saveConfiguration(this, appWidgetId, deviceId, showHost)) {
+        if (!DeviceWakeWidgetProvider.saveConfiguration(
+                this,
+                appWidgetId,
+                deviceId,
+                showHost,
+                fullMode,
+            )
+        ) {
             Toast.makeText(this, "That device is no longer saved. Refreshing list.", Toast.LENGTH_SHORT).show()
             loadDevices()
             return

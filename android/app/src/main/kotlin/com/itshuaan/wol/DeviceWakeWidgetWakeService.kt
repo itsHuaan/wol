@@ -64,7 +64,12 @@ class DeviceWakeWidgetWakeService : Service() {
 
         DeviceWakeWidgetProvider.updateWidget(this, AppWidgetManager.getInstance(this), appWidgetId)
         try {
-            startDartWake(appWidgetId, deviceId, token)
+            startDartWake(
+                appWidgetId,
+                deviceId,
+                token,
+                DeviceWakeWidgetProvider.shouldUseFullMode(this, appWidgetId),
+            )
         } catch (error: Exception) {
             finishTask(appWidgetId, deviceId, token, false, error.message ?: "Could not start WoL")
             stopIfIdle(startId)
@@ -72,7 +77,7 @@ class DeviceWakeWidgetWakeService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startDartWake(appWidgetId: Int, deviceId: String, token: String) {
+    private fun startDartWake(appWidgetId: Int, deviceId: String, token: String, fullMode: Boolean) {
         val loader = FlutterInjector.instance().flutterLoader()
         loader.startInitialization(applicationContext)
         loader.ensureInitializationComplete(applicationContext, null)
@@ -107,7 +112,7 @@ class DeviceWakeWidgetWakeService : Service() {
             result.success(null)
             wakeChannel.invokeMethod(
                 "wakeDevice",
-                mapOf("deviceId" to deviceId),
+                mapOf("deviceId" to deviceId, "fullMode" to fullMode),
                 object : MethodChannel.Result {
                     override fun success(value: Any?) {
                         val response = value as? Map<*, *>

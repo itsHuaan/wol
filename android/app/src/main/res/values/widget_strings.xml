@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="device_wake_widget_label">WoL Device</string>
+    <string name="device_wake_widget_label">WoL Device · Compact (2×1)</string>
+    <string name="device_wake_widget_small_label">WoL Device · Small (1×1)</string>
+    <string name="device_wake_widget_tall_label">WoL Device · Tall (1×2)</string>
+    <string name="device_wake_widget_wide_label">WoL Device · Wide (4×1)</string>
+    <string name="device_wake_widget_square_label">WoL Device · Square (2×2)</string>
+    <string name="device_wake_widget_large_label">WoL Device · Large (3×2)</string>
     <string name="device_wake_widget_description">One-tap Wake-on-LAN control for a saved computer.</string>
 </resources>
