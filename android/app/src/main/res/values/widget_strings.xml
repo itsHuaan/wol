@@ -1,4 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="device_wake_widget_label">WoL device</string>
-    <string name="device_wake_widget_description">Tap to wake a saved computer.</string>
+    <string name="device_wake_widget_label">WoL Device</string>
+    <string name="device_wake_widget_description">One-tap Wake-on-LAN control for a saved computer.</string>
 </resources>

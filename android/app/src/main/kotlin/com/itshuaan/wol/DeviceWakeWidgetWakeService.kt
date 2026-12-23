@@ -7,11 +7,13 @@ import android.app.PendingIntent
 import android.app.Service
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -158,7 +160,7 @@ class DeviceWakeWidgetWakeService : Service() {
         if (tasks.isEmpty()) {
             stopForegroundCompat()
             stopSelf()
-        } else {
+        } else if (canPostNotifications()) {
             getSystemService(NotificationManager::class.java).notify(
                 FOREGROUND_NOTIFICATION_ID,
                 foregroundNotification("Waking ${tasks.size} device${if (tasks.size == 1) "" else "s"}…"),
@@ -167,6 +169,7 @@ class DeviceWakeWidgetWakeService : Service() {
     }
 
     private fun postResultNotification(appWidgetId: Int, success: Boolean, message: String) {
+        if (!canPostNotifications()) return
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
         val contentIntent = launchIntent?.let {
             PendingIntent.getActivity(
@@ -177,7 +180,7 @@ class DeviceWakeWidgetWakeService : Service() {
             )
         }
         val title = if (success) "Wake request sent" else "Wake request failed"
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(if (success) R.drawable.ic_widget_power else R.drawable.ic_widget_error)
             .setContentTitle(title)
             .setContentText(message.take(180))
@@ -185,9 +188,11 @@ class DeviceWakeWidgetWakeService : Service() {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentIntent)
-            .build()
+        if (success && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            builder.setTimeoutAfter(4_000L)
+        }
         getSystemService(NotificationManager::class.java)
-            .notify(RESULT_NOTIFICATION_BASE + appWidgetId % 100_000, notification)
+            .notify(RESULT_NOTIFICATION_BASE + appWidgetId % 100_000, builder.build())
     }
 
     private fun foregroundNotification(message: String): Notification =
@@ -216,13 +221,16 @@ class DeviceWakeWidgetWakeService : Service() {
         }
     }
 
+    private fun canPostNotifications(): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                this,
+                android.Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+    }
+
     private fun stopForegroundCompat() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            @Suppress("DEPRECATION")
-            stopForeground(true)
-        }
+        stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     override fun onDestroy() {

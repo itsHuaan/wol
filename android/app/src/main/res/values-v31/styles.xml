@@ -9,9 +9,11 @@
     </style>
     <style name="WidgetConfigTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">@color/widget_primary</item>
+        <item name="android:windowBackground">@color/widget_config_background</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:navigationBarColor">@color/widget_surface</item>
+        <item name="android:statusBarColor">@color/widget_config_background</item>
+        <item name="android:navigationBarColor">@color/widget_config_background</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
 </resources>

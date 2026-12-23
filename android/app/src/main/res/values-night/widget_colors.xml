@@ -1,12 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_config_background">#111318</color>
-    <color name="widget_surface">#20232A</color>
-    <color name="widget_primary">#B2C7FF</color>
-    <color name="widget_primary_container">#293D68</color>
-    <color name="widget_text">#E5E8F0</color>
-    <color name="widget_text_secondary">#B5BBC8</color>
-    <color name="widget_outline">#444A56</color>
-    <color name="widget_on_primary">#14213C</color>
-    <color name="widget_success">#75D3A1</color>
+    <color name="widget_config_background">#101319</color>
+    <color name="widget_config_card">#1A1F28</color>
+    <color name="widget_config_card_selected">#1D2B3D</color>
+    <color name="widget_preview_stage">#0A0D12</color>
+    <color name="widget_surface">#1A1F28</color>
+    <color name="widget_surface_variant">#242A36</color>
+    <color name="widget_surface_stroke">#303848</color>
+    <color name="widget_primary">#9ECAFA</color>
+    <color name="widget_primary_container">#20456B</color>
+    <color name="widget_on_primary">#0B2D4E</color>
+    <color name="widget_on_primary_container">#D6E5F7</color>
+    <color name="widget_text">#EAF0F8</color>
+    <color name="widget_text_secondary">#ADB7C7</color>
+    <color name="widget_text_tertiary">#8690A2</color>
+    <color name="widget_outline">#394254</color>
+    <color name="widget_ripple">#24FFFFFF</color>
+    <color name="widget_ripple_on_primary">#26000000</color>
+    <color name="widget_success">#8FD99D</color>
+    <color name="widget_on_success">#09361A</color>
+    <color name="widget_success_container">#174D2B</color>
     <color name="widget_error">#FFB4AB</color>
+    <color name="widget_on_error">#690005</color>
+    <color name="widget_error_container">#6E1D21</color>
 </resources>
