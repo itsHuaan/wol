@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dynamic_color/dynamic_color.dart';
 
 import 'models/app_settings.dart';
 import 'models/device.dart';
@@ -118,42 +119,53 @@ class _WolAppState extends State<WolApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'WoL',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: _themeMode.materialThemeMode,
-      builder: (context, child) {
-        final theme = Theme.of(context);
-        final isDark = theme.brightness == Brightness.dark;
-        final overlayStyle = SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
-          systemNavigationBarColor: theme.colorScheme.surfaceContainer,
-          systemNavigationBarDividerColor: Colors.transparent,
-          systemNavigationBarIconBrightness: isDark
-              ? Brightness.light
-              : Brightness.dark,
-          systemNavigationBarContrastEnforced: false,
-        );
-        return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: overlayStyle,
-          child: ToastOverlay(
-            controller: _toastController,
-            child: child ?? const SizedBox.shrink(),
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) {
+        final followsDevice = _themeMode == AppThemeMode.system;
+        return MaterialApp(
+          title: 'WoL',
+          debugShowCheckedModeBanner: false,
+          theme: followsDevice && lightDynamic != null
+              ? AppTheme.fromColorScheme(lightDynamic)
+              : AppTheme.light(),
+          darkTheme: followsDevice && darkDynamic != null
+              ? AppTheme.fromColorScheme(darkDynamic)
+              : AppTheme.dark(),
+          themeMode: _themeMode.materialThemeMode,
+          builder: (context, child) {
+            final theme = Theme.of(context);
+            final isDark = theme.brightness == Brightness.dark;
+            final overlayStyle = SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: isDark
+                  ? Brightness.light
+                  : Brightness.dark,
+              statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+              systemNavigationBarColor: theme.colorScheme.surfaceContainer,
+              systemNavigationBarDividerColor: Colors.transparent,
+              systemNavigationBarIconBrightness: isDark
+                  ? Brightness.light
+                  : Brightness.dark,
+              systemNavigationBarContrastEnforced: false,
+            );
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: overlayStyle,
+              child: ToastOverlay(
+                controller: _toastController,
+                child: child ?? const SizedBox.shrink(),
+              ),
+            );
+          },
+          home: DashboardScreen(
+            deviceRepository: widget.deviceRepository,
+            settingsRepository: widget.settingsRepository,
+            wolService: widget.wolService,
+            discoveryService: widget.discoveryService,
+            toastController: _toastController,
+            onThemeModeChanged: _handleThemeModeChanged,
           ),
         );
       },
-      home: DashboardScreen(
-        deviceRepository: widget.deviceRepository,
-        settingsRepository: widget.settingsRepository,
-        wolService: widget.wolService,
-        discoveryService: widget.discoveryService,
-        toastController: _toastController,
-        onThemeModeChanged: _handleThemeModeChanged,
-      ),
     );
   }
 }

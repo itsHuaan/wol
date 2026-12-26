@@ -330,9 +330,15 @@ abstract final class AppTheme {
 
   static ThemeData dark() => _buildTheme(Brightness.dark);
 
-  static ThemeData _buildTheme(Brightness brightness) {
+  static ThemeData fromColorScheme(ColorScheme colorScheme) =>
+      _buildTheme(colorScheme.brightness, colorSchemeOverride: colorScheme);
+
+  static ThemeData _buildTheme(
+    Brightness brightness, {
+    ColorScheme? colorSchemeOverride,
+  }) {
     final isDark = brightness == Brightness.dark;
-    final colorScheme = OneUiColors.scheme(brightness);
+    final colorScheme = colorSchemeOverride ?? OneUiColors.scheme(brightness);
     final tokens = OneUiColors.fromScheme(colorScheme);
     final baseTextTheme = ThemeData(
       useMaterial3: true,
