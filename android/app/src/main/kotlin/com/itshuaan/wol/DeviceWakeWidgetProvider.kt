@@ -111,12 +111,20 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
                 if (preferences.contains(fullModeKey(oldId))) {
                     putBoolean(fullModeKey(newId), preferences.getBoolean(fullModeKey(oldId), false))
                 }
+                if (preferences.contains(showBackgroundKey(oldId))) {
+                    putBoolean(showBackgroundKey(newId), preferences.getBoolean(showBackgroundKey(oldId), true))
+                }
+                if (preferences.contains(backgroundOpacityKey(oldId))) {
+                    putInt(backgroundOpacityKey(newId), preferences.getInt(backgroundOpacityKey(oldId), 100))
+                }
                 putString(wakeTokenKey(newId), UUID.randomUUID().toString())
                 putString(statusKey(newId), STATUS_IDLE)
                 remove(statusTimeKey(newId))
                 remove(deviceKey(oldId))
                 remove(showHostKey(oldId))
                 remove(fullModeKey(oldId))
+                remove(showBackgroundKey(oldId))
+                remove(backgroundOpacityKey(oldId))
                 remove(wakeTokenKey(oldId))
                 remove(statusKey(oldId))
                 remove(statusTimeKey(oldId))
@@ -132,6 +140,8 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
                 remove(deviceKey(id))
                 remove(showHostKey(id))
                 remove(fullModeKey(id))
+                remove(showBackgroundKey(id))
+                remove(backgroundOpacityKey(id))
                 remove(wakeTokenKey(id))
                 remove(statusKey(id))
                 remove(statusTimeKey(id))
@@ -200,6 +210,8 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
             val deviceId = preferences.getString(deviceKey(appWidgetId), null)
             val device = deviceId?.let { id -> devices.firstOrNull { it.id == id } }
             val showHost = preferences.getBoolean(showHostKey(appWidgetId), true)
+            val showBackground = preferences.getBoolean(showBackgroundKey(appWidgetId), true)
+            val backgroundOpacity = preferences.getInt(backgroundOpacityKey(appWidgetId), 100).coerceIn(0, 100)
             val hasDevices = devices.isNotEmpty()
             val options = manager.getAppWidgetOptions(appWidgetId)
 
@@ -216,6 +228,8 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
                             preferences = preferences,
                             hasDevices = hasDevices,
                             showHost = showHost,
+                            showBackground = showBackground,
+                            backgroundOpacity = backgroundOpacity,
                         )
                     }
                     manager.updateAppWidget(appWidgetId, RemoteViews(mapped))
@@ -234,6 +248,8 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
                 preferences = preferences,
                 hasDevices = hasDevices,
                 showHost = showHost,
+                showBackground = showBackground,
+                backgroundOpacity = backgroundOpacity,
             )
             manager.updateAppWidget(appWidgetId, views)
         }
@@ -257,6 +273,8 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
             preferences: SharedPreferences,
             hasDevices: Boolean,
             showHost: Boolean,
+            showBackground: Boolean,
+            backgroundOpacity: Int,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, layout.layoutRes)
             if (device == null) {
@@ -276,6 +294,11 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
                     showHost = showHost,
                 )
             }
+            views.setInt(
+                R.id.widget_background_surface,
+                "setImageAlpha",
+                if (showBackground) backgroundOpacity * 255 / 100 else 0,
+            )
             return views
         }
 
@@ -301,7 +324,7 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
             }
             val configure = configurePendingIntent(context, appWidgetId)
 
-            views.setInt(android.R.id.background, "setBackgroundResource", R.drawable.device_wake_widget_background)
+            views.setImageViewResource(R.id.widget_background_surface, R.drawable.device_wake_widget_surface)
             views.setTextViewText(R.id.widget_title, title)
             views.setOnClickPendingIntent(android.R.id.background, configure)
             views.setOnClickPendingIntent(R.id.widget_action_container, configure)
@@ -377,7 +400,7 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
             } else {
                 R.drawable.device_wake_widget_background
             }
-            views.setInt(android.R.id.background, "setBackgroundResource", cardBg)
+            views.setImageViewResource(R.id.widget_background_surface, cardBg)
             views.setTextViewText(R.id.widget_title, device.name)
 
             if (layout == WidgetLayout.SMALL) {
@@ -692,6 +715,8 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
             deviceId: String,
             showHost: Boolean,
             fullMode: Boolean,
+            showBackground: Boolean = true,
+            backgroundOpacity: Int = 100,
         ): Boolean {
             if (!isActiveWidget(context, appWidgetId) ||
                 readDevices(context).none { it.id == deviceId }
@@ -701,6 +726,8 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
                 .putString(deviceKey(appWidgetId), deviceId)
                 .putBoolean(showHostKey(appWidgetId), showHost)
                 .putBoolean(fullModeKey(appWidgetId), fullMode)
+                .putBoolean(showBackgroundKey(appWidgetId), showBackground)
+                .putInt(backgroundOpacityKey(appWidgetId), backgroundOpacity.coerceIn(0, 100))
                 .putString(wakeTokenKey(appWidgetId), UUID.randomUUID().toString())
                 .putString(statusKey(appWidgetId), STATUS_IDLE)
                 .remove(statusTimeKey(appWidgetId))
@@ -714,6 +741,14 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
         fun shouldShowHost(context: Context, appWidgetId: Int): Boolean =
             context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .getBoolean(showHostKey(appWidgetId), true)
+
+        fun shouldShowBackground(context: Context, appWidgetId: Int): Boolean =
+            context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                .getBoolean(showBackgroundKey(appWidgetId), true)
+
+        fun backgroundOpacity(context: Context, appWidgetId: Int): Int =
+            context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                .getInt(backgroundOpacityKey(appWidgetId), 100).coerceIn(0, 100)
 
         fun shouldUseFullMode(context: Context, appWidgetId: Int): Boolean {
             val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -877,5 +912,7 @@ open class DeviceWakeWidgetProvider : AppWidgetProvider() {
         private fun statusKey(id: Int) = "status_$id"
         private fun statusTimeKey(id: Int) = "status_time_$id"
         private fun fullModeKey(id: Int) = "full_mode_$id"
+        private fun showBackgroundKey(id: Int) = "show_background_$id"
+        private fun backgroundOpacityKey(id: Int) = "background_opacity_$id"
     }
 }

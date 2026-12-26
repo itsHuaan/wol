@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -27,6 +28,8 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var selectedDeviceId: String? = null
     private var showHost: Boolean = true
+    private var showBackground: Boolean = true
+    private var backgroundOpacity: Int = 100
     private var fullMode: Boolean = false
     private var isReconfiguring: Boolean = false
     private var initialLayout: WidgetLayout = WidgetLayout.COMPACT
@@ -43,6 +46,11 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
     private lateinit var emptyState: View
     private lateinit var optionsCard: View
     private lateinit var showHostSwitch: Switch
+    private lateinit var backgroundCard: View
+    private lateinit var backgroundToggleRow: View
+    private lateinit var showBackgroundSwitch: Switch
+    private lateinit var backgroundOpacitySeekBar: SeekBar
+    private lateinit var backgroundOpacityLabel: TextView
     private lateinit var modeCard: View
     private lateinit var fullModeSwitch: Switch
     private lateinit var modeDescription: TextView
@@ -64,6 +72,8 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
         isReconfiguring = existingDeviceId != null
         selectedDeviceId = existingDeviceId
         showHost = DeviceWakeWidgetProvider.shouldShowHost(this, appWidgetId)
+        showBackground = DeviceWakeWidgetProvider.shouldShowBackground(this, appWidgetId)
+        backgroundOpacity = DeviceWakeWidgetProvider.backgroundOpacity(this, appWidgetId)
         fullMode = DeviceWakeWidgetProvider.shouldUseFullMode(this, appWidgetId)
         initialLayout = DeviceWakeWidgetProvider.resolveLayout(
             AppWidgetManager.getInstance(this),
@@ -97,6 +107,11 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
         emptyState = findViewById(R.id.config_empty_state)
         optionsCard = findViewById(R.id.config_options_card)
         showHostSwitch = findViewById(R.id.config_show_host_switch)
+        backgroundCard = findViewById(R.id.config_background_card)
+        backgroundToggleRow = findViewById(R.id.config_background_toggle_row)
+        showBackgroundSwitch = findViewById(R.id.config_show_background_switch)
+        backgroundOpacitySeekBar = findViewById(R.id.config_background_opacity_seekbar)
+        backgroundOpacityLabel = findViewById(R.id.config_background_opacity_label)
         modeCard = findViewById(R.id.config_mode_card)
         fullModeSwitch = findViewById(R.id.config_full_mode_switch)
         modeDescription = findViewById(R.id.config_mode_description)
@@ -152,6 +167,35 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
             fullModeSwitch.isChecked = fullMode
             renderModeDescription()
         }
+
+        showBackgroundSwitch.isChecked = showBackground
+        backgroundOpacitySeekBar.max = 100
+        backgroundOpacitySeekBar.progress = backgroundOpacity
+        backgroundOpacitySeekBar.isEnabled = showBackground
+        backgroundOpacityLabel.text = "$backgroundOpacity%"
+        backgroundToggleRow.setOnClickListener {
+            showBackground = !showBackground
+            showBackgroundSwitch.isChecked = showBackground
+            backgroundOpacitySeekBar.isEnabled = showBackground
+            updatePreviewBackground()
+        }
+        backgroundOpacitySeekBar.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean,
+                ) {
+                    backgroundOpacity = progress
+                    backgroundOpacityLabel.text = "$progress%"
+                    updatePreviewBackground()
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            },
+        )
 
         confirmButton.setOnClickListener { confirmSelection() }
         renderPreviewChips()
@@ -220,6 +264,7 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
         val hasDevices = devices.isNotEmpty()
         emptyState.visibility = if (hasDevices) View.GONE else View.VISIBLE
         optionsCard.visibility = if (hasDevices) View.VISIBLE else View.GONE
+        backgroundCard.visibility = if (hasDevices) View.VISIBLE else View.GONE
         modeCard.visibility = if (hasDevices) View.VISIBLE else View.GONE
         openAppLink.visibility = if (hasDevices) View.VISIBLE else View.GONE
 
@@ -327,6 +372,14 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
         )
         bindPreviewView(widgetView, previewLayout, devices.firstOrNull { it.id == selectedDeviceId })
         previewStage.addView(widgetView, previewParams)
+        updatePreviewBackground()
+    }
+
+    private fun updatePreviewBackground() {
+        if (!::previewStage.isInitialized) return
+        previewStage.findViewById<ImageView>(R.id.widget_background_surface)?.setImageAlpha(
+            if (showBackground) backgroundOpacity * 255 / 100 else 0,
+        )
     }
 
     private fun bindPreviewView(view: View, layout: WidgetLayout, device: WidgetDevice?) {
@@ -407,6 +460,8 @@ class DeviceWakeWidgetConfigureActivity : Activity() {
                 deviceId,
                 showHost,
                 fullMode,
+                showBackground,
+                backgroundOpacity,
             )
         ) {
             Toast.makeText(this, "That device is no longer saved. Refreshing list.", Toast.LENGTH_SHORT).show()
