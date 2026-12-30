@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import '../models/app_settings.dart';
 import '../models/device.dart';
 import '../models/wol_result.dart';
@@ -19,6 +21,30 @@ class WolException implements Exception {
   String toString() => message;
 }
 
+class _RouterSessionRejected implements Exception {
+  const _RouterSessionRejected();
+}
+
+class _RouterSession {
+  const _RouterSession({
+    required this.token,
+    required this.expiresInSeconds,
+    required this.expiresAtMilliseconds,
+  });
+
+  final String token;
+  final int expiresInSeconds;
+  final int expiresAtMilliseconds;
+
+  _RouterSession refreshedAt(DateTime now) => _RouterSession(
+    token: token,
+    expiresInSeconds: expiresInSeconds,
+    expiresAtMilliseconds: now
+        .add(Duration(seconds: expiresInSeconds))
+        .millisecondsSinceEpoch,
+  );
+}
+
 typedef AddressLookup = Future<List<InternetAddress>> Function(
   String host, {
   InternetAddressType type,
@@ -32,9 +58,13 @@ typedef DatagramSocketBinder = Future<RawDatagramSocket> Function(
 /// Native Dart Wake-on-LAN service replicating docs/wake-pc.sh without any
 /// external API, backend service, or shell process execution.
 class WolService {
-  WolService({AddressLookup? lookupAddress, DatagramSocketBinder? bindSocket})
-    : _lookupAddress = lookupAddress ?? InternetAddress.lookup,
-      _bindSocket = bindSocket ?? RawDatagramSocket.bind;
+  WolService({
+    AddressLookup? lookupAddress,
+    DatagramSocketBinder? bindSocket,
+    FlutterSecureStorage? secureStorage,
+  }) : _lookupAddress = lookupAddress ?? InternetAddress.lookup,
+       _bindSocket = bindSocket ?? RawDatagramSocket.bind,
+       _secureStorage = secureStorage ?? FlutterSecureStorage();
 
   static const int magicPacketLength = 102;
   static const int _syncStreamLength = 6;
@@ -42,6 +72,7 @@ class WolService {
 
   final AddressLookup _lookupAddress;
   final DatagramSocketBinder _bindSocket;
+  final FlutterSecureStorage _secureStorage;
 
   /// Builds the standard 102-byte Wake-on-LAN magic packet:
   /// 6 bytes of 0xFF followed by 16 repetitions of the 6-byte target MAC.
@@ -72,7 +103,10 @@ class WolService {
     // Full is an explicit per-device request to synchronize the router. Keep
     // the legacy global option effective for devices configured before modes.
     if (settings.syncArpWithWake) {
-      await _applyRouterPortForwarding(settings, internal: device.internalNetwork);
+      await _applyRouterPortForwarding(
+        settings,
+        internal: device.internalNetwork,
+      );
       routerApplied = true;
     }
 
@@ -210,11 +244,16 @@ class WolService {
 
   /// Mirrors wake-pc.sh `router_login` + `router_apply_portfwd` via native
   /// `dart:io` HttpClient without invoking curl or a shell.
-  Future<void> _applyRouterPortForwarding(AppSettings settings, {required bool internal}) async {
+  Future<void> _applyRouterPortForwarding(
+    AppSettings settings, {
+    required bool internal,
+  }) async {
     final routerHost = settings.routerHostFor(internal);
     final routerUser = settings.routerUserFor(internal);
     final routerPassword = settings.routerPasswordFor(internal);
-    if (routerHost.trim().isEmpty || routerUser.trim().isEmpty || routerPassword.isEmpty) {
+    if (routerHost.trim().isEmpty ||
+        routerUser.trim().isEmpty ||
+        routerPassword.isEmpty) {
       throw const WolException(
         'Full mode requires router host, username, and password in Settings.',
       );
@@ -225,10 +264,7 @@ class WolService {
       );
     }
 
-    final configuredUrl = routerHost.trim().replaceAll(
-      RegExp(r'/+$'),
-      '',
-    );
+    final configuredUrl = routerHost.trim().replaceAll(RegExp(r'/+$'), '');
     final ubusUrl = configuredUrl.endsWith('/ubus')
         ? configuredUrl
         : '$configuredUrl/ubus';
@@ -243,28 +279,51 @@ class WolService {
     }
 
     try {
-      final token = await _routerLogin(
+      final username = routerUser.trim();
+      final sessionKey = _routerSessionKey(ubusUri, username);
+      var session = await _readRouterSession(sessionKey);
+      if (session != null) {
+        try {
+          await _routerApplyPortfwd(
+            client: client,
+            ubusUri: ubusUri,
+            referer: configuredUrl,
+            token: session.token,
+            timeout: timeout,
+          );
+          await _saveRouterSession(
+            sessionKey,
+            session.refreshedAt(DateTime.now()),
+          );
+          return;
+        } on WolException catch (error) {
+          if (error.cause is! _RouterSessionRejected) rethrow;
+          await _deleteRouterSession(sessionKey);
+        }
+      }
+
+      session = await _routerLogin(
         client: client,
         ubusUri: ubusUri,
         referer: configuredUrl,
-        username: routerUser.trim(),
+        username: username,
         password: routerPassword,
         timeout: timeout,
       );
-
       await _routerApplyPortfwd(
         client: client,
         ubusUri: ubusUri,
         referer: configuredUrl,
-        token: token,
+        token: session.token,
         timeout: timeout,
       );
+      await _saveRouterSession(sessionKey, session.refreshedAt(DateTime.now()));
     } finally {
       client.close(force: true);
     }
   }
 
-  Future<String> _routerLogin({
+  Future<_RouterSession> _routerLogin({
     required HttpClient client,
     required Uri ubusUri,
     required String referer,
@@ -301,9 +360,23 @@ class WolService {
 
     final result = json['result'];
     if (result is List && result.length > 1 && result[1] is Map) {
-      final token = result[1]['ubus_rpc_session']?.toString();
+      final sessionData = result[1] as Map;
+      final token = sessionData['ubus_rpc_session']?.toString();
       if (token != null && token.isNotEmpty && token != 'null') {
-        return token;
+        final timeoutSeconds = _positiveInt(sessionData['timeout']);
+        final remainingSeconds = _positiveInt(sessionData['expires']);
+        final expiresInSeconds = timeoutSeconds ?? remainingSeconds ?? 300;
+        final remaining =
+            remainingSeconds != null && remainingSeconds < expiresInSeconds
+            ? remainingSeconds
+            : expiresInSeconds;
+        return _RouterSession(
+          token: token,
+          expiresInSeconds: expiresInSeconds,
+          expiresAtMilliseconds: DateTime.now()
+              .add(Duration(seconds: remaining))
+              .millisecondsSinceEpoch,
+        );
       }
     }
 
@@ -338,6 +411,13 @@ class WolService {
       payload: payload,
       timeout: timeout,
     );
+
+    if (_isRouterSessionRejected(json)) {
+      throw WolException(
+        'The router session expired or was rejected.',
+        const _RouterSessionRejected(),
+      );
+    }
 
     final status = _parseRpcStatus(json);
     if (status != 0) {
@@ -414,6 +494,84 @@ class WolService {
       return int.tryParse(raw?.toString() ?? '');
     }
     return null;
+  }
+
+  bool _isRouterSessionRejected(Map<String, dynamic> json) {
+    final error = json['error'];
+    if (error is Map) {
+      final code = int.tryParse(error['code']?.toString() ?? '');
+      final message = error['message']?.toString().toLowerCase() ?? '';
+      if (code == -32002 || message.contains('access denied')) return true;
+    }
+    // UBUS_STATUS_PERMISSION_DENIED.
+    return _parseRpcStatus(json) == 6;
+  }
+
+  int? _positiveInt(Object? value) {
+    final parsed = value is int ? value : int.tryParse(value?.toString() ?? '');
+    return parsed != null && parsed > 0 ? parsed : null;
+  }
+
+  String _routerSessionKey(Uri ubusUri, String username) {
+    final identity = '${ubusUri.toString()}\n$username';
+    final encoded = base64Url.encode(utf8.encode(identity)).replaceAll('=', '');
+    return 'openwrt_session_$encoded';
+  }
+
+  Future<_RouterSession?> _readRouterSession(String key) async {
+    try {
+      final raw = await _secureStorage.read(key: key);
+      if (raw == null) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) {
+        await _deleteRouterSession(key);
+        return null;
+      }
+      final token = decoded['token']?.toString() ?? '';
+      final expiresInSeconds = _positiveInt(decoded['expiresInSeconds']);
+      final expiresAtMilliseconds = _positiveInt(
+        decoded['expiresAtMilliseconds'],
+      );
+      if (token.isEmpty ||
+          expiresInSeconds == null ||
+          expiresAtMilliseconds == null ||
+          expiresAtMilliseconds <=
+              DateTime.now().millisecondsSinceEpoch + 5000) {
+        await _deleteRouterSession(key);
+        return null;
+      }
+      return _RouterSession(
+        token: token,
+        expiresInSeconds: expiresInSeconds,
+        expiresAtMilliseconds: expiresAtMilliseconds,
+      );
+    } on Object {
+      // If secure storage is unavailable, preserve the original login flow.
+      return null;
+    }
+  }
+
+  Future<void> _saveRouterSession(String key, _RouterSession session) async {
+    try {
+      await _secureStorage.write(
+        key: key,
+        value: jsonEncode({
+          'token': session.token,
+          'expiresInSeconds': session.expiresInSeconds,
+          'expiresAtMilliseconds': session.expiresAtMilliseconds,
+        }),
+      );
+    } on Object {
+      // Token persistence is best effort; router actions still succeed.
+    }
+  }
+
+  Future<void> _deleteRouterSession(String key) async {
+    try {
+      await _secureStorage.delete(key: key);
+    } on Object {
+      // Ignore secure-storage cleanup failures and let the login retry proceed.
+    }
   }
 
   String _rpcId() => DateTime.now().millisecondsSinceEpoch.toString();

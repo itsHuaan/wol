@@ -14,6 +14,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_svg: 2.5.1
   flutter_launcher_icons: 0.14.4
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

@@ -14,6 +14,7 @@ class AppUpdateRelease {
     required this.fileName,
     required this.fileSize,
     required this.sha256,
+    this.cachedApkPath,
   });
 
   final String tag;
@@ -24,6 +25,7 @@ class AppUpdateRelease {
   final String fileName;
   final int fileSize;
   final String sha256;
+  final String? cachedApkPath;
 }
 
 /// Checks signed GitHub releases and downloads the matching Android APK.
@@ -57,6 +59,16 @@ class AppUpdateService {
   }
 
   Future<AppUpdateRelease?> checkForUpdate() async {
+    try {
+      return await _checkForUpdate();
+    } finally {
+      // APKs used to accumulate here because completed downloads were never
+      // removed. Keep this migration cleanup scoped to the updater's folder.
+      await _clearLegacyUpdateCache();
+    }
+  }
+
+  Future<AppUpdateRelease?> _checkForUpdate() async {
     final appInfo = await _platform.invokeMapMethod<String, dynamic>(
       'getAppInfo',
     );
@@ -184,10 +196,11 @@ class AppUpdateService {
           : _compareVersions(releaseVersion, installedParts);
       if (comparison < 0 ||
           (comparison == 0 && versionCode <= installedVersionCode)) {
+        await _removeSavedUpdates();
         return null;
       }
 
-      return AppUpdateRelease(
+      final release = AppUpdateRelease(
         tag: tag,
         version: releaseVersionName,
         versionCode: versionCode,
@@ -196,6 +209,18 @@ class AppUpdateService {
         fileName: assetName,
         fileSize: apkSize,
         sha256: apkSha256,
+      );
+      final cachedApkPath = await _prepareCachedApk(release);
+      return AppUpdateRelease(
+        tag: release.tag,
+        version: release.version,
+        versionCode: release.versionCode,
+        releaseNotes: release.releaseNotes,
+        downloadUrl: release.downloadUrl,
+        fileName: release.fileName,
+        fileSize: release.fileSize,
+        sha256: release.sha256,
+        cachedApkPath: cachedApkPath,
       );
     } finally {
       client.close(force: true);
@@ -217,20 +242,16 @@ class AppUpdateService {
       throw const FormatException('The signed release information is invalid.');
     }
 
-    final cachePath = await _platform.invokeMethod<String>('getCacheDir');
-    if (cachePath == null || cachePath.isEmpty) {
-      throw const FileSystemException(
-        'Could not access the app cache directory.',
-      );
-    }
-
-    final updatesDirectory = Directory(
-      '$cachePath${Platform.pathSeparator}updates',
-    );
+    final updatesDirectory = await _updatesDirectory();
     await updatesDirectory.create(recursive: true);
+    await _removeOtherUpdateFiles(updatesDirectory, release.fileName);
     final file = File(
       '${updatesDirectory.path}${Platform.pathSeparator}${release.fileName}',
     );
+    if (await _isTrustedApk(file, release)) return file.path;
+    if (await file.exists()) await file.delete();
+    final temporaryFile = File('${file.path}.download');
+    if (await temporaryFile.exists()) await temporaryFile.delete();
 
     final client = _createHttpClient()
       ..connectionTimeout = const Duration(seconds: 30);
@@ -241,7 +262,7 @@ class AppUpdateService {
         timeout: const Duration(minutes: 2),
       );
 
-      final sink = file.openWrite();
+      final sink = temporaryFile.openWrite();
       var receivedBytes = 0;
       try {
         await for (final chunk in response) {
@@ -260,7 +281,7 @@ class AppUpdateService {
 
       final isApkTrusted =
           await _platform.invokeMethod<bool>('verifyUpdateApk', {
-            'path': file.path,
+            'path': temporaryFile.path,
             'sha256': release.sha256,
             'version': release.version,
             'versionCode': release.versionCode,
@@ -271,12 +292,101 @@ class AppUpdateService {
           'The downloaded APK failed release verification.',
         );
       }
+      await temporaryFile.rename(file.path);
       return file.path;
     } catch (_) {
-      if (await file.exists()) await file.delete();
+      if (await temporaryFile.exists()) await temporaryFile.delete();
       rethrow;
     } finally {
       client.close(force: true);
+    }
+  }
+
+  Future<Directory> _updatesDirectory() async {
+    final filesPath = await _platform.invokeMethod<String>('getFilesDir');
+    if (filesPath == null || filesPath.isEmpty) {
+      throw const FileSystemException(
+        'Could not access the app files directory.',
+      );
+    }
+    return Directory('$filesPath${Platform.pathSeparator}updates');
+  }
+
+  Future<String?> _prepareCachedApk(AppUpdateRelease release) async {
+    final updatesDirectory = await _updatesDirectory();
+    await updatesDirectory.create(recursive: true);
+    await _removeOtherUpdateFiles(updatesDirectory, release.fileName);
+
+    final savedApk = File(
+      '${updatesDirectory.path}${Platform.pathSeparator}${release.fileName}',
+    );
+    if (await _isTrustedApk(savedApk, release)) return savedApk.path;
+    if (await savedApk.exists()) await savedApk.delete();
+
+    // Migrate a verified APK downloaded by an older app build before removing
+    // its cache directory.
+    final cachePath = await _platform.invokeMethod<String>('getCacheDir');
+    if (cachePath == null || cachePath.isEmpty) return null;
+    final legacyApk = File(
+      '$cachePath${Platform.pathSeparator}updates${Platform.pathSeparator}${release.fileName}',
+    );
+    if (!await _isTrustedApk(legacyApk, release)) return null;
+
+    await legacyApk.copy(savedApk.path);
+    if (await _isTrustedApk(savedApk, release)) return savedApk.path;
+    if (await savedApk.exists()) await savedApk.delete();
+    return null;
+  }
+
+  Future<bool> _isTrustedApk(File file, AppUpdateRelease release) async {
+    try {
+      if (!await file.exists() || await file.length() != release.fileSize) {
+        return false;
+      }
+      return await _platform.invokeMethod<bool>('verifyUpdateApk', {
+            'path': file.path,
+            'sha256': release.sha256,
+            'version': release.version,
+            'versionCode': release.versionCode,
+          }) ??
+          false;
+    } on FileSystemException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<void> _removeOtherUpdateFiles(
+    Directory directory,
+    String keepFileName,
+  ) async {
+    if (!await directory.exists()) return;
+    await for (final entity in directory.list(followLinks: false)) {
+      if (entity is File && entity.uri.pathSegments.last == keepFileName) {
+        continue;
+      }
+      await entity.delete(recursive: true);
+    }
+  }
+
+  Future<void> _removeSavedUpdates() async {
+    try {
+      final directory = await _updatesDirectory();
+      if (await directory.exists()) await directory.delete(recursive: true);
+    } on FileSystemException {
+      // Cleanup must not prevent checking or installing an update.
+    }
+  }
+
+  Future<void> _clearLegacyUpdateCache() async {
+    try {
+      final cachePath = await _platform.invokeMethod<String>('getCacheDir');
+      if (cachePath == null || cachePath.isEmpty) return;
+      final directory = Directory('$cachePath${Platform.pathSeparator}updates');
+      if (await directory.exists()) await directory.delete(recursive: true);
+    } on Object {
+      // Cache cleanup is best effort and must not mask update check errors.
     }
   }
 

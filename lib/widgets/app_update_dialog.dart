@@ -34,7 +34,7 @@ class _AppUpdateDialog extends StatefulWidget {
 }
 
 class _AppUpdateDialogState extends State<_AppUpdateDialog> {
-  String? _downloadedApkPath;
+  late String? _downloadedApkPath = widget.release.cachedApkPath;
   String? _error;
   String? _status;
   int _receivedBytes = 0;
@@ -76,7 +76,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         return;
       }
 
-      _downloadedApkPath ??= await widget.updateService.downloadApk(
+      _downloadedApkPath = await widget.updateService.downloadApk(
         widget.release,
         onProgress: (received, total) {
           if (!mounted) return;

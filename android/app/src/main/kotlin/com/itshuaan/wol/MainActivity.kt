@@ -131,6 +131,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        cleanupUpdateFiles()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -236,13 +241,50 @@ class MainActivity : FlutterActivity() {
     private fun validatedUpdateApk(path: String?): File {
         if (path.isNullOrBlank()) throw IllegalArgumentException("APK path is missing")
         val apkFile = File(path).canonicalFile
-        val updatesDirectory = File(cacheDir, "updates").canonicalFile
-        if (!apkFile.path.startsWith(updatesDirectory.path + File.separator) ||
+        val updatesDirectories = listOf(
+            File(filesDir, "updates").canonicalFile,
+            File(cacheDir, "updates").canonicalFile,
+        )
+        if (updatesDirectories.none {
+                apkFile.path.startsWith(it.path + File.separator)
+            } ||
             !apkFile.isFile || apkFile.length() == 0L
         ) {
             throw IllegalArgumentException("APK file is invalid")
         }
         return apkFile
+    }
+
+    @Suppress("DEPRECATION")
+    private fun cleanupUpdateFiles() {
+        val updatesDirectory = File(filesDir, "updates")
+        if (!updatesDirectory.isDirectory) return
+
+        val installedPackage = packageManager.getPackageInfo(packageName, 0)
+        val installedVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            installedPackage.longVersionCode
+        } else {
+            installedPackage.versionCode.toLong()
+        }
+
+        updatesDirectory.listFiles()?.forEach { file ->
+            if (!file.isFile || !file.name.endsWith(".apk", ignoreCase = true)) {
+                file.deleteRecursively()
+                return@forEach
+            }
+
+            val archive = packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+            val archiveVersionCode = if (archive == null) {
+                0L
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                archive.longVersionCode
+            } else {
+                archive.versionCode.toLong()
+            }
+            if (archiveVersionCode <= installedVersionCode) file.delete()
+        }
+
+        if (updatesDirectory.listFiles().isNullOrEmpty()) updatesDirectory.delete()
     }
 
     private fun verifyUpdateApk(apkFile: File, call: io.flutter.plugin.common.MethodCall): Boolean {
