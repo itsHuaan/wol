@@ -12,7 +12,6 @@ import '../services/network_discovery_service.dart';
 import '../services/wol_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_update_dialog.dart';
-import '../widgets/arp_refresh_bar.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/device_card.dart';
 import '../widgets/mobile_wake_view.dart';
@@ -252,27 +251,6 @@ class _DashboardScreenState extends State<DashboardScreen>
         );
       }
       return false;
-    }
-  }
-
-  Future<void> _handleRefreshArpFooter() async {
-    try {
-      final found = await widget.discoveryService.refreshArpCache();
-      final updated = _settings.copyWith(lastArpRefresh: DateTime.now());
-      await widget.settingsRepository.saveSettings(updated);
-      if (mounted) {
-        setState(() => _settings = updated);
-        widget.toastController.success(
-          'ARP cache refreshed (${found.length} host${found.length == 1 ? '' : 's'} reachable)',
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        widget.toastController.error(
-          'Failed to refresh ARP cache.',
-          duration: const Duration(seconds: 6),
-        );
-      }
     }
   }
 
@@ -527,39 +505,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                                                       ),
                                                     ),
                                                   ],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      Visibility(
-                                        visible: !_settings.syncArpWithWake,
-                                        maintainState: true,
-                                        maintainAnimation: true,
-                                        maintainSize: true,
-                                        child: SafeArea(
-                                          top: false,
-                                          bottom:
-                                              hasRailOrSidebar || isUltraShort,
-                                          child: Center(
-                                            child: ConstrainedBox(
-                                              constraints: const BoxConstraints(
-                                                maxWidth:
-                                                    UiSpacing.pageMaxWidth,
-                                              ),
-                                              child: Padding(
-                                                padding: EdgeInsets.fromLTRB(
-                                                  horizontalPadding,
-                                                  6,
-                                                  horizontalPadding,
-                                                  hasRailOrSidebar ? 14 : 8,
-                                                ),
-                                                child: ArpRefreshBar(
-                                                  onRefresh:
-                                                      _handleRefreshArpFooter,
-                                                  lastRefreshedAt:
-                                                      _settings.lastArpRefresh,
                                                 ),
                                               ),
                                             ),

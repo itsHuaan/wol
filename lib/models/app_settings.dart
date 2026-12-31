@@ -21,7 +21,6 @@ class AppSettings {
   const AppSettings({
     this.themeMode = AppThemeMode.system,
     this.syncArpWithWake = false,
-    this.lastArpRefresh,
     this.defaultWakeMode = WakeMode.magic,
     this.defaultPort = 55559,
     this.defaultPacketCount = 1,
@@ -40,7 +39,6 @@ class AppSettings {
 
   /// Mirrors SettingsContext.jsx `syncArpWithWake`.
   final bool syncArpWithWake;
-  final DateTime? lastArpRefresh;
 
   /// Default parameters mirroring wake-pc.sh flags (`--mode`, `--port`, `--count`).
   final WakeMode defaultWakeMode;
@@ -69,8 +67,6 @@ class AppSettings {
   AppSettings copyWith({
     AppThemeMode? themeMode,
     bool? syncArpWithWake,
-    DateTime? lastArpRefresh,
-    bool clearLastArpRefresh = false,
     WakeMode? defaultWakeMode,
     int? defaultPort,
     int? defaultPacketCount,
@@ -87,8 +83,6 @@ class AppSettings {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
       syncArpWithWake: syncArpWithWake ?? this.syncArpWithWake,
-      lastArpRefresh:
-          clearLastArpRefresh ? null : (lastArpRefresh ?? this.lastArpRefresh),
       defaultWakeMode: defaultWakeMode ?? this.defaultWakeMode,
       defaultPort: defaultPort ?? this.defaultPort,
       defaultPacketCount: defaultPacketCount ?? this.defaultPacketCount,
@@ -108,8 +102,6 @@ class AppSettings {
     return {
       'themeMode': themeMode.wireValue,
       'syncArpWithWake': syncArpWithWake,
-      if (lastArpRefresh != null)
-        'lastArpRefresh': lastArpRefresh!.toIso8601String(),
       'defaultWakeMode': defaultWakeMode.wireValue,
       'defaultPort': defaultPort,
       'defaultPacketCount': defaultPacketCount,
@@ -139,9 +131,6 @@ class AppSettings {
     return AppSettings(
       themeMode: AppThemeMode.fromString(json['themeMode']?.toString()),
       syncArpWithWake: json['syncArpWithWake'] == true,
-      lastArpRefresh: json['lastArpRefresh'] != null
-          ? DateTime.tryParse(json['lastArpRefresh'].toString())
-          : null,
       defaultWakeMode: WakeMode.fromString(json['defaultWakeMode']?.toString()),
       defaultPort: (port >= 1 && port <= 65535) ? port : 55559,
       defaultPacketCount: count >= 1 ? count : 1,

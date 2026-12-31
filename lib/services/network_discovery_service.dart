@@ -117,11 +117,6 @@ class NetworkDiscoveryService {
     return devices;
   }
 
-  /// Refreshes local neighbor/ARP cache by triggering a lightweight subnet probe.
-  Future<List<DiscoveredDevice>> refreshArpCache() async {
-    return discoverDevices(activeProbe: true);
-  }
-
   Future<List<NetworkInterface>> _safeListInterfaces() async {
     try {
       return await _listInterfaces(
