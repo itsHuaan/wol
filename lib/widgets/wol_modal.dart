@@ -9,7 +9,7 @@ Future<T?> showWolModal<T>({
   String barrierLabel = 'Close dialog',
   bool barrierDismissible = true,
 }) {
-  final colors = context.oneUi;
+  final colors = context.uiColors;
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
@@ -36,7 +36,7 @@ class WolModalShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     if (fullPage) {
       final isWide = MediaQuery.sizeOf(context).width > maxWidth;
       return Scaffold(
@@ -58,7 +58,7 @@ class WolModalShell extends StatelessWidget {
                       color: colors.surface,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(
-                          isWide ? OneUiRadius.panel : 0,
+                          isWide ? UiRadius.panel : 0,
                         ),
                         side: isWide
                             ? BorderSide(color: colors.border)
@@ -94,7 +94,7 @@ class WolModalShell extends StatelessWidget {
   }
 }
 
-/// Shared dialog header bar with One UI spacing and 44x44 close action.
+/// Shared dialog header bar with consistent spacing and 44x44 close action.
 class WolModalHeader extends StatelessWidget {
   const WolModalHeader({
     super.key,
@@ -115,7 +115,7 @@ class WolModalHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 14, 14),
       child: Row(
@@ -139,7 +139,7 @@ class WolModalHeader extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(OneUiRadius.control),
+                    borderRadius: BorderRadius.circular(UiRadius.control),
                   ),
                   hoverColor: Colors.transparent,
                   focusColor: Colors.transparent,
@@ -231,7 +231,7 @@ class WolModalFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),

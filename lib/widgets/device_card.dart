@@ -7,11 +7,11 @@ import '../models/device.dart';
 import '../theme/app_theme.dart';
 import '../utils/network_validators.dart';
 import '../utils/time_utils.dart';
-import 'one_ui_components.dart';
+import 'ui_components.dart';
 
 enum _CardWakeStatus { idle, sending, sent }
 
-/// Samsung One UI-inspired device control card for tablet and desktop grids.
+/// Responsive device control card for tablet and desktop grids.
 class DeviceCard extends StatefulWidget {
   const DeviceCard({
     super.key,
@@ -80,7 +80,7 @@ class _DeviceCardState extends State<DeviceCard> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final hostText = widget.device.host.trim().isNotEmpty
         ? widget.device.host.trim()
         : '255.255.255.255';
@@ -114,7 +114,7 @@ class _DeviceCardState extends State<DeviceCard> {
         elevation: _isCardHovered ? 3 : 1,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(OneUiRadius.card),
+          borderRadius: BorderRadius.circular(UiRadius.card),
           side: BorderSide(color: cardBorderColor),
         ),
         child: Padding(
@@ -159,7 +159,7 @@ class _DeviceCardState extends State<DeviceCard> {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            OneUiBadge(label: scopeLabel),
+                            UiBadge(label: scopeLabel),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -199,7 +199,7 @@ class _DeviceCardState extends State<DeviceCard> {
                       }
                     },
                     itemBuilder: (context) => [
-                      OneUiPopupMenuItem<String>(
+                      UiPopupMenuItem<String>(
                         value: 'edit',
                         height: 44,
                         child: Row(
@@ -225,7 +225,7 @@ class _DeviceCardState extends State<DeviceCard> {
                           ],
                         ),
                       ),
-                      OneUiPopupMenuItem<String>(
+                      UiPopupMenuItem<String>(
                         value: 'copy',
                         height: 44,
                         child: Row(
@@ -251,7 +251,7 @@ class _DeviceCardState extends State<DeviceCard> {
                           ],
                         ),
                       ),
-                      OneUiPopupMenuItem<String>(
+                      UiPopupMenuItem<String>(
                         value: 'delete',
                         height: 44,
                         child: Row(
@@ -300,7 +300,7 @@ class _DeviceCardState extends State<DeviceCard> {
                   runSpacing: 6,
                   children: [
                     if (widget.device.packetCount > 1)
-                      OneUiBadge(
+                      UiBadge(
                         label: '${widget.device.packetCount}x packets',
                         color: colors.textSecondary,
                         backgroundColor: colors.surfaceVariant,
@@ -308,7 +308,7 @@ class _DeviceCardState extends State<DeviceCard> {
                       ),
                     if (widget.device.internalPort != null &&
                         widget.device.internalPort != widget.device.port)
-                      OneUiBadge(
+                      UiBadge(
                         label: 'LAN :${widget.device.internalPort}',
                         color: colors.textSecondary,
                         backgroundColor: colors.surfaceVariant,
@@ -330,7 +330,7 @@ class _DeviceCardState extends State<DeviceCard> {
                   color: colors.surfaceVariant.withValues(
                     alpha: colors.isDark ? 0.65 : 0.72,
                   ),
-                  borderRadius: BorderRadius.circular(OneUiRadius.input),
+                  borderRadius: BorderRadius.circular(UiRadius.input),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

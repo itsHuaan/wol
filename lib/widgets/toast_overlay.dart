@@ -73,7 +73,7 @@ class ToastController extends ChangeNotifier {
   }
 }
 
-/// Floating One UI toast overlay anchored to the top of the screen.
+/// Floating toast overlay anchored to the top of the screen.
 class ToastOverlay extends StatelessWidget {
   const ToastOverlay({
     super.key,
@@ -88,7 +88,7 @@ class ToastOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < OneUiBreakpoints.tablet;
+        final isNarrow = constraints.maxWidth < UiBreakpoints.tablet;
 
         return Stack(
           children: [
@@ -147,7 +147,7 @@ class _ToastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final (icon, iconColor) = switch (toast.type) {
       ToastType.success => (Icons.check_circle_rounded, colors.success),
       ToastType.error => (Icons.error_rounded, colors.danger),

@@ -7,7 +7,7 @@ import '../services/app_update_service.dart';
 import '../services/device_transfer_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/network_validators.dart';
-import '../widgets/one_ui_components.dart';
+import '../widgets/ui_components.dart';
 import '../widgets/wol_button.dart';
 import '../widgets/wol_input.dart';
 
@@ -25,10 +25,10 @@ Future<void> openSettingsPage({
   bool showDeviceTransfer = false,
   Future<void> Function()? onDevicesChanged,
   ValueChanged<AppThemeMode>? onThemeModeChanged,
-  ValueChanged<OneUiNavDestination>? onNavigate,
+  ValueChanged<UiNavDestination>? onNavigate,
 }) async {
   await Navigator.of(context).push<void>(
-    OneUiPageRoute<void>(
+    UiPageRoute<void>(
       builder: (_) => SettingsPage(
         initialSettings: initialSettings,
         onSave: onSave,
@@ -45,7 +45,7 @@ Future<void> openSettingsPage({
   );
 }
 
-/// Dedicated Samsung One UI-inspired page for theme, router profiles,
+/// Dedicated responsive page for theme, router profiles,
 /// security, device backup, and app updates.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -74,7 +74,7 @@ class SettingsPage extends StatefulWidget {
   final bool showDeviceTransfer;
   final Future<void> Function()? onDevicesChanged;
   final ValueChanged<AppThemeMode>? onThemeModeChanged;
-  final ValueChanged<OneUiNavDestination>? onNavigate;
+  final ValueChanged<UiNavDestination>? onNavigate;
   final bool embedded;
   final bool? showBackButton;
   final VoidCallback? onClose;
@@ -433,13 +433,13 @@ class _SettingsPageState extends State<SettingsPage> {
     return error.toString();
   }
 
-  void _handleDestination(OneUiNavDestination destination) {
-    if (destination == OneUiNavDestination.settings) return;
+  void _handleDestination(UiNavDestination destination) {
+    if (destination == UiNavDestination.settings) return;
     if (widget.onNavigate != null) {
       widget.onNavigate!(destination);
       return;
     }
-    if (destination == OneUiNavDestination.devices) {
+    if (destination == UiNavDestination.devices) {
       Navigator.of(context).pop();
     }
   }
@@ -453,7 +453,7 @@ class _SettingsPageState extends State<SettingsPage> {
     required String? hostError,
     required VoidCallback onHostChanged,
   }) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     return Column(
       key: key,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -519,7 +519,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
 
     return Scaffold(
       backgroundColor: colors.canvas,
@@ -527,17 +527,17 @@ class _SettingsPageState extends State<SettingsPage> {
       body: LayoutBuilder(
         builder: (context, outerConstraints) {
           final hasRailOrSidebar = widget.showBackButton == null
-              ? outerConstraints.maxWidth >= OneUiBreakpoints.tablet
+              ? outerConstraints.maxWidth >= UiBreakpoints.tablet
               : !widget.showBackButton!;
 
           final pageContent = LayoutBuilder(
             builder: (context, constraints) {
               final height = constraints.maxHeight;
-              final isCompact = height < OneUiBreakpoints.shortWindow;
+              final isCompact = height < UiBreakpoints.shortWindow;
               final horizontalPadding = hasRailOrSidebar ? 32.0 : 16.0;
 
-              return OneUiCollapsibleBody(
-                maxWidth: OneUiSpacing.formMaxWidth,
+              return UiCollapsibleBody(
+                maxWidth: UiSpacing.formMaxWidth,
                 horizontalPadding: horizontalPadding,
                 compact: isCompact,
                 showBackButton: widget.showBackButton ?? !hasRailOrSidebar,
@@ -545,27 +545,27 @@ class _SettingsPageState extends State<SettingsPage> {
                 title: 'Settings',
                 subtitle: 'Configure theme, router profiles, device backup, and updates.',
                 children: [
-                  const OneUiSectionHeader(
+                  const UiSectionHeader(
                     title: 'Theme',
                     subtitle:
                         'Follow your device setting or choose Dark or Light.',
                   ),
-                  OneUiCard(
-                    child: OneUiSegmentedControl<AppThemeMode>(
+                  UiCard(
+                    child: UiSegmentedControl<AppThemeMode>(
                       value: _themeMode,
                       onChanged: (val) => _autoSaveSetting(themeMode: val),
                       options: const [
-                        OneUiSegmentOption(
+                        UiSegmentOption(
                           value: AppThemeMode.system,
                           label: 'Device',
                           icon: Icons.brightness_auto_rounded,
                         ),
-                        OneUiSegmentOption(
+                        UiSegmentOption(
                           value: AppThemeMode.dark,
                           label: 'Dark',
                           icon: Icons.dark_mode_rounded,
                         ),
-                        OneUiSegmentOption(
+                        UiSegmentOption(
                           value: AppThemeMode.light,
                           label: 'Light',
                           icon: Icons.light_mode_rounded,
@@ -574,21 +574,21 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const OneUiSectionHeader(
+                  const UiSectionHeader(
                     title: 'Router integration',
                     subtitle: 'Each device uses the router profile matching its LAN or WAN scope.',
                   ),
-                  OneUiCard(
+                  UiCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        OneUiSegmentedControl<bool>(
+                        UiSegmentedControl<bool>(
                           value: _editingLanRouter,
                           onChanged: (val) =>
                               setState(() => _editingLanRouter = val),
                           options: const [
-                            OneUiSegmentOption(value: true, label: 'LAN'),
-                            OneUiSegmentOption(value: false, label: 'WAN'),
+                            UiSegmentOption(value: true, label: 'LAN'),
+                            UiSegmentOption(value: false, label: 'WAN'),
                           ],
                         ),
                         const SizedBox(height: 16),
@@ -687,17 +687,17 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const OneUiSectionHeader(title: 'Security'),
-                  OneUiGroupedCard(
+                  const UiSectionHeader(title: 'Security'),
+                  UiGroupedCard(
                     children: [
-                      OneUiListRow(
+                      UiListRow(
                         leadingIcon: Icons.verified_user_outlined,
                         title: 'Allow self-signed HTTPS certificates',
                         subtitle: 'Enable only for trusted local router HTTPS without a CA cert.',
                         onTap: () => _autoSaveSetting(
                           routerInsecureTls: !_routerInsecureTls,
                         ),
-                        trailing: OneUiSwitch(
+                        trailing: UiSwitch(
                           value: _routerInsecureTls,
                           semanticsLabel:
                               'Allow self-signed HTTPS certificates',
@@ -710,14 +710,14 @@ class _SettingsPageState extends State<SettingsPage> {
                   if (widget.showDeviceTransfer &&
                       widget.deviceRepository != null) ...[
                     const SizedBox(height: 20),
-                    const OneUiSectionHeader(
+                    const UiSectionHeader(
                       title: 'Device backup',
                       subtitle:
                           'Move saved device configurations between installs.',
                     ),
-                    OneUiGroupedCard(
+                    UiGroupedCard(
                       children: [
-                        OneUiListRow(
+                        UiListRow(
                           leadingIcon: Icons.file_upload_outlined,
                           title: 'Export devices',
                           subtitle: 'Save your devices as a JSON file.',
@@ -736,7 +736,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             child: const Text('Export'),
                           ),
                         ),
-                        OneUiListRow(
+                        UiListRow(
                           leadingIcon: Icons.file_download_outlined,
                           title: 'Import devices',
                           subtitle:
@@ -760,7 +760,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     if (_deviceTransferNotice != null) ...[
                       const SizedBox(height: 10),
-                      OneUiInfoBanner(
+                      UiInfoBanner(
                         message: _deviceTransferNotice!,
                         icon: _deviceTransferNoticeIsError
                             ? Icons.error_outline_rounded
@@ -771,10 +771,10 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                   if (widget.showUpdateChecker) ...[
                     const SizedBox(height: 20),
-                    const OneUiSectionHeader(title: 'Updates'),
-                    OneUiGroupedCard(
+                    const UiSectionHeader(title: 'Updates'),
+                    UiGroupedCard(
                       children: [
-                        OneUiListRow(
+                        UiListRow(
                           leadingIcon: Icons.system_update_alt_rounded,
                           title: 'Check for Updates',
                           subtitle:
@@ -810,10 +810,10 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ],
                   const SizedBox(height: 20),
-                  const OneUiSectionHeader(title: 'About'),
-                  OneUiGroupedCard(
+                  const UiSectionHeader(title: 'About'),
+                  UiGroupedCard(
                     children: [
-                      OneUiListRow(
+                      UiListRow(
                         leadingIcon: Icons.info_outline_rounded,
                         title: 'Application version',
                         trailing: FutureBuilder<String?>(
@@ -833,7 +833,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   if (_saveError != null) ...[
                     const SizedBox(height: 16),
-                    OneUiInfoBanner(
+                    UiInfoBanner(
                       message: _saveError!,
                       icon: Icons.error_outline_rounded,
                       isError: true,
@@ -845,8 +845,8 @@ class _SettingsPageState extends State<SettingsPage> {
           );
           if (widget.embedded) return pageContent;
 
-          return OneUiNavShell(
-            currentDestination: OneUiNavDestination.settings,
+          return UiNavShell(
+            currentDestination: UiNavDestination.settings,
             onDestinationSelected: _handleDestination,
             showMobileBottomNav: false,
             child: pageContent,

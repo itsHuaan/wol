@@ -6,11 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../models/device.dart';
 import '../theme/app_theme.dart';
 import '../utils/time_utils.dart';
-import 'one_ui_components.dart';
+import 'ui_components.dart';
 
 enum _WakeStatus { standby, transmitting, sent }
 
-/// One UI focused mobile wake view keeping target selection and the primary
+/// Mobile wake view keeping target selection and the primary
 /// power trigger comfortably in thumb reach.
 class MobileWakeView extends StatefulWidget {
   const MobileWakeView({
@@ -120,7 +120,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
       showDragHandle: true,
       clipBehavior: Clip.antiAlias,
       builder: (sheetContext) {
-        final colors = sheetContext.oneUi;
+        final colors = sheetContext.uiColors;
         final maxSheetHeight = MediaQuery.sizeOf(sheetContext).height * 0.68;
 
         return SafeArea(
@@ -179,7 +179,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final device = _selectedDevice;
     if (device == null) {
       return SizedBox(
@@ -214,7 +214,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
             ? colors.success
             : colors.primary;
 
-        final targetCard = OneUiCard(
+        final targetCard = UiCard(
           padding: EdgeInsets.fromLTRB(
             16,
             isShortWindow ? 6 : 10,
@@ -259,7 +259,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                       }
                     },
                     itemBuilder: (context) => [
-                      OneUiPopupMenuItem<String>(
+                      UiPopupMenuItem<String>(
                         value: 'edit',
                         height: 44,
                         child: Row(
@@ -283,7 +283,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                           ],
                         ),
                       ),
-                      OneUiPopupMenuItem<String>(
+                      UiPopupMenuItem<String>(
                         value: 'copy',
                         height: 44,
                         child: Row(
@@ -307,7 +307,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                           ],
                         ),
                       ),
-                      OneUiPopupMenuItem<String>(
+                      UiPopupMenuItem<String>(
                         value: 'delete',
                         height: 44,
                         child: Row(
@@ -353,7 +353,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                   color: colors.surfaceVariant.withValues(
                     alpha: colors.isDark ? 0.72 : 0.78,
                   ),
-                  borderRadius: BorderRadius.circular(OneUiRadius.input),
+                  borderRadius: BorderRadius.circular(UiRadius.input),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: isTransmitting
@@ -419,7 +419,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                             ),
                           ),
                           const SizedBox(width: 8),
-                          OneUiBadge(
+                          UiBadge(
                             label: device.internalNetwork ? 'LAN' : 'WAN',
                           ),
                           const SizedBox(width: 8),
@@ -562,7 +562,7 @@ class _SheetDeviceOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final host = device.host.trim().isEmpty
         ? '255.255.255.255'
         : device.host.trim();
@@ -627,7 +627,7 @@ class _SheetDeviceOption extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            OneUiBadge(label: device.internalNetwork ? 'LAN' : 'WAN'),
+            UiBadge(label: device.internalNetwork ? 'LAN' : 'WAN'),
             const SizedBox(width: 8),
             if (selected)
               Icon(Icons.check_circle_rounded, size: 21, color: colors.primary)

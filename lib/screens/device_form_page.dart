@@ -6,7 +6,7 @@ import '../models/device.dart';
 import '../theme/app_theme.dart';
 import '../utils/mac_utils.dart';
 import '../utils/network_validators.dart';
-import '../widgets/one_ui_components.dart';
+import '../widgets/ui_components.dart';
 import '../widgets/wol_button.dart';
 import '../widgets/wol_input.dart';
 
@@ -42,7 +42,7 @@ Future<void> openDeviceFormPage({
   required ValueChanged<String> onError,
 }) async {
   await Navigator.of(context).push<void>(
-    OneUiPageRoute<void>(
+    UiPageRoute<void>(
       builder: (_) => DeviceFormPage(
         initialDevice: initialDevice,
         prefillMacAddress: prefillMacAddress,
@@ -56,7 +56,7 @@ Future<void> openDeviceFormPage({
   );
 }
 
-/// Dedicated Samsung One UI-inspired page for adding or editing a device.
+/// Dedicated responsive page for adding or editing a device.
 class DeviceFormPage extends StatefulWidget {
   const DeviceFormPage({
     super.key,
@@ -246,7 +246,7 @@ class _DeviceFormPageState extends State<DeviceFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final discoveredIp = widget.prefillDiscoveredIp?.trim();
 
     final advancedSummaryParts = <String>[
@@ -263,15 +263,15 @@ class _DeviceFormPageState extends State<DeviceFormPage> {
         builder: (context, constraints) {
           final width = constraints.maxWidth;
           final height = constraints.maxHeight;
-          final isWide = width >= OneUiBreakpoints.tablet;
-          final isCompact = height < OneUiBreakpoints.shortWindow;
+          final isWide = width >= UiBreakpoints.tablet;
+          final isCompact = height < UiBreakpoints.shortWindow;
           final horizontalPadding = isWide ? 28.0 : 16.0;
 
           return Column(
             children: [
               Expanded(
-                child: OneUiCollapsibleBody(
-                  maxWidth: OneUiSpacing.formMaxWidth,
+                child: UiCollapsibleBody(
+                  maxWidth: UiSpacing.formMaxWidth,
                   horizontalPadding: horizontalPadding,
                   compact: isCompact,
                   showBackButton: true,
@@ -283,14 +283,14 @@ class _DeviceFormPageState extends State<DeviceFormPage> {
                       : 'Save a computer to wake it over LAN or WAN.',
                   children: [
                     if (discoveredIp != null) ...[
-                      OneUiInfoBanner(
+                      UiInfoBanner(
                         message:
                             'Discovered device address: $discoveredIp. Choose the wake destination in the Host field; network mode selects the router profile.',
                       ),
                       const SizedBox(height: 18),
                     ],
-                    const OneUiSectionHeader(title: 'Device identity'),
-                    OneUiCard(
+                    const UiSectionHeader(title: 'Device identity'),
+                    UiCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -341,8 +341,8 @@ class _DeviceFormPageState extends State<DeviceFormPage> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    const OneUiSectionHeader(title: 'Destination & network'),
-                    OneUiCard(
+                    const UiSectionHeader(title: 'Destination & network'),
+                    UiCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -418,17 +418,17 @@ class _DeviceFormPageState extends State<DeviceFormPage> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          OneUiSegmentedControl<bool>(
+                          UiSegmentedControl<bool>(
                             enabled: !_isLoading,
                             value: _internalNetwork,
                             onChanged: (val) =>
                                 setState(() => _internalNetwork = val),
                             options: const [
-                              OneUiSegmentOption(
+                              UiSegmentOption(
                                 value: true,
                                 label: 'LAN · Local network',
                               ),
-                              OneUiSegmentOption(
+                              UiSegmentOption(
                                 value: false,
                                 label: 'WAN · Internet',
                               ),
@@ -438,7 +438,7 @@ class _DeviceFormPageState extends State<DeviceFormPage> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    OneUiCard(
+                    UiCard(
                       padding: EdgeInsets.zero,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -564,7 +564,7 @@ class _DeviceFormPageState extends State<DeviceFormPage> {
                   ],
                 ),
               ),
-              OneUiBottomActionBar(
+              UiBottomActionBar(
                 children: [
                   WolButton(
                     variant: WolButtonVariant.secondary,

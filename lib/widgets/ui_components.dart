@@ -5,11 +5,11 @@ import '../theme/app_theme.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 /// Real top-level destinations mapped from existing app workflows.
-enum OneUiNavDestination {
+enum UiNavDestination {
   devices('Devices', Icons.devices_outlined, Icons.devices),
   settings('Settings', Icons.settings_outlined, Icons.settings);
 
-  const OneUiNavDestination(this.label, this.icon, this.selectedIcon);
+  const UiNavDestination(this.label, this.icon, this.selectedIcon);
 
   final String label;
   final IconData icon;
@@ -17,11 +17,11 @@ enum OneUiNavDestination {
 }
 
 /// Backwards-compatible name for Flutter's Material 3 popup menu item.
-typedef OneUiPopupMenuItem<T> = PopupMenuItem<T>;
+typedef UiPopupMenuItem<T> = PopupMenuItem<T>;
 
 /// Keeps the existing route API while using Flutter's platform-aware motion.
-class OneUiPageRoute<T> extends MaterialPageRoute<T> {
-  OneUiPageRoute({required super.builder, super.settings});
+class UiPageRoute<T> extends MaterialPageRoute<T> {
+  UiPageRoute({required super.builder, super.settings});
 }
 
 /// Responsive Material navigation for the existing `Devices` and `Settings`
@@ -30,8 +30,8 @@ class OneUiPageRoute<T> extends MaterialPageRoute<T> {
 /// - Mobile (`< 680px`): optional bottom navigation bar for thumb reach.
 /// - Tablet (`680–1023px`): compact left navigation rail.
 /// - Desktop (`>= 1024px`): spacious left sidebar.
-class OneUiNavShell extends StatelessWidget {
-  const OneUiNavShell({
+class UiNavShell extends StatelessWidget {
+  const UiNavShell({
     super.key,
     required this.currentDestination,
     required this.onDestinationSelected,
@@ -40,8 +40,8 @@ class OneUiNavShell extends StatelessWidget {
     this.sidebarFooter,
   });
 
-  final OneUiNavDestination currentDestination;
-  final ValueChanged<OneUiNavDestination> onDestinationSelected;
+  final UiNavDestination currentDestination;
+  final ValueChanged<UiNavDestination> onDestinationSelected;
   final Widget child;
   final bool showMobileBottomNav;
   final Widget? sidebarFooter;
@@ -50,8 +50,8 @@ class OneUiNavShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isTablet = constraints.maxWidth >= OneUiBreakpoints.tablet;
-        final isDesktop = constraints.maxWidth >= OneUiBreakpoints.desktop;
+        final isTablet = constraints.maxWidth >= UiBreakpoints.tablet;
+        final isDesktop = constraints.maxWidth >= UiBreakpoints.desktop;
         final showBottomBar = !isTablet && showMobileBottomNav;
 
         if (isTablet) {
@@ -115,7 +115,7 @@ class OneUiNavShell extends StatelessWidget {
                 trailing: sidebarFooter,
                 trailingAtBottom: sidebarFooter != null,
                 destinations: [
-                  for (final destination in OneUiNavDestination.values)
+                  for (final destination in UiNavDestination.values)
                     NavigationRailDestination(
                       icon: Icon(destination.icon),
                       selectedIcon: Icon(destination.selectedIcon),
@@ -124,7 +124,7 @@ class OneUiNavShell extends StatelessWidget {
                 ],
                 selectedIndex: currentDestination.index,
                 onDestinationSelected: (index) =>
-                    onDestinationSelected(OneUiNavDestination.values[index]),
+                    onDestinationSelected(UiNavDestination.values[index]),
               ),
               const VerticalDivider(width: 1, thickness: 1),
               Expanded(child: child),
@@ -150,9 +150,9 @@ class OneUiNavShell extends StatelessWidget {
                 child: NavigationBar(
                   selectedIndex: currentDestination.index,
                   onDestinationSelected: (index) =>
-                      onDestinationSelected(OneUiNavDestination.values[index]),
+                      onDestinationSelected(UiNavDestination.values[index]),
                   destinations: [
-                    for (final destination in OneUiNavDestination.values)
+                    for (final destination in UiNavDestination.values)
                       NavigationDestination(
                         icon: Icon(destination.icon),
                         selectedIcon: Icon(destination.selectedIcon),
@@ -171,8 +171,8 @@ class OneUiNavShell extends StatelessWidget {
 /// Top viewing-area header for secondary pages (`Add/Edit Device`,
 /// `Discover`, `Settings`) with back navigation, large clear title, and
 /// optional subtitle/eyebrow/trailing action.
-class OneUiPageHeader extends StatelessWidget {
-  const OneUiPageHeader({
+class UiPageHeader extends StatelessWidget {
+  const UiPageHeader({
     super.key,
     required this.title,
     this.eyebrow,
@@ -197,7 +197,7 @@ class OneUiPageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -262,8 +262,8 @@ class OneUiPageHeader extends StatelessWidget {
 
 /// Pinned collapsible page header and width-constrained body. Back navigation
 /// and key actions stay accessible while the content is scrolled.
-class OneUiCollapsibleBody extends StatefulWidget {
-  const OneUiCollapsibleBody({
+class UiCollapsibleBody extends StatefulWidget {
+  const UiCollapsibleBody({
     super.key,
     required this.title,
     required this.children,
@@ -272,7 +272,7 @@ class OneUiCollapsibleBody extends StatefulWidget {
     this.trailing,
     this.showBackButton = false,
     this.onBack,
-    this.maxWidth = OneUiSpacing.formMaxWidth,
+    this.maxWidth = UiSpacing.formMaxWidth,
     this.horizontalPadding = 16,
     this.compact = false,
   });
@@ -289,10 +289,10 @@ class OneUiCollapsibleBody extends StatefulWidget {
   final bool compact;
 
   @override
-  State<OneUiCollapsibleBody> createState() => _OneUiCollapsibleBodyState();
+  State<UiCollapsibleBody> createState() => _UiCollapsibleBodyState();
 }
 
-class _OneUiCollapsibleBodyState extends State<OneUiCollapsibleBody> {
+class _UiCollapsibleBodyState extends State<UiCollapsibleBody> {
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -303,7 +303,7 @@ class _OneUiCollapsibleBodyState extends State<OneUiCollapsibleBody> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final hasTopActions = widget.showBackButton || widget.trailing != null;
     final topPadding = MediaQuery.paddingOf(context).top;
     final minBarHeight = topPadding + (hasTopActions ? 60.0 : 52.0);
@@ -492,7 +492,7 @@ class _BackIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     return IconButton(
       tooltip: 'Back',
       onPressed: onPressed,
@@ -507,12 +507,12 @@ class _BackIconButton extends StatelessWidget {
 }
 
 /// Material card with the existing app spacing and optional tap action.
-class OneUiCard extends StatelessWidget {
-  const OneUiCard({
+class UiCard extends StatelessWidget {
+  const UiCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(20),
-    this.radius = OneUiRadius.card,
+    this.radius = UiRadius.card,
     this.color,
     this.borderColor,
     this.onTap,
@@ -529,7 +529,7 @@ class OneUiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final effectiveColor = color ?? colors.surface;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
@@ -555,10 +555,10 @@ class OneUiCard extends StatelessWidget {
   }
 }
 
-/// Inset grouped One UI container separating child rows with thin horizontal
+/// Inset grouped card container separating child rows with thin horizontal
 /// dividers.
-class OneUiGroupedCard extends StatelessWidget {
-  const OneUiGroupedCard({
+class UiGroupedCard extends StatelessWidget {
+  const UiGroupedCard({
     super.key,
     required this.children,
     this.dividerIndent = 18,
@@ -571,8 +571,8 @@ class OneUiGroupedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
-    return OneUiCard(
+    final colors = context.uiColors;
+    return UiCard(
       padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -595,9 +595,9 @@ class OneUiGroupedCard extends StatelessWidget {
   }
 }
 
-/// Section caption placed cleanly above a [OneUiCard] or [OneUiGroupedCard].
-class OneUiSectionHeader extends StatelessWidget {
-  const OneUiSectionHeader({
+/// Section caption placed cleanly above a [UiCard] or [UiGroupedCard].
+class UiSectionHeader extends StatelessWidget {
+  const UiSectionHeader({
     super.key,
     required this.title,
     this.subtitle,
@@ -612,7 +612,7 @@ class OneUiSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     return Padding(
       padding: padding,
       child: Row(
@@ -646,8 +646,8 @@ class OneUiSectionHeader extends StatelessWidget {
 }
 
 /// Material list tile with a comfortable touch target.
-class OneUiListRow extends StatelessWidget {
-  const OneUiListRow({
+class UiListRow extends StatelessWidget {
+  const UiListRow({
     super.key,
     required this.title,
     this.subtitle,
@@ -670,7 +670,7 @@ class OneUiListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     return ListTile(
       leading: leadingIcon == null
           ? null
@@ -688,8 +688,8 @@ class OneUiListRow extends StatelessWidget {
 
 /// Soft tonal pill badge for scope (`LAN`/`WAN`), status (`Saved`), or packet
 /// metadata.
-class OneUiBadge extends StatelessWidget {
-  const OneUiBadge({
+class UiBadge extends StatelessWidget {
+  const UiBadge({
     super.key,
     required this.label,
     this.color,
@@ -704,7 +704,7 @@ class OneUiBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final fg = color ?? colors.primary;
     final bg =
         backgroundColor ?? fg.withValues(alpha: colors.isDark ? 0.16 : 0.12);
@@ -729,15 +729,15 @@ class OneUiBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       labelPadding: const EdgeInsets.symmetric(horizontal: 2),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(OneUiRadius.chip),
+        borderRadius: BorderRadius.circular(UiRadius.chip),
       ),
     );
   }
 }
 
 /// Soft tinted informational or error callout card.
-class OneUiInfoBanner extends StatelessWidget {
-  const OneUiInfoBanner({
+class UiInfoBanner extends StatelessWidget {
+  const UiInfoBanner({
     super.key,
     required this.message,
     this.icon = Icons.info_outline_rounded,
@@ -750,7 +750,7 @@ class OneUiInfoBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final accent = isError ? colors.danger : colors.primary;
     final bg = isError ? colors.dangerSoft : colors.primarySoft;
 
@@ -783,8 +783,8 @@ class OneUiInfoBanner extends StatelessWidget {
 }
 
 /// Material 3 switch with an explicit accessible label.
-class OneUiSwitch extends StatelessWidget {
-  const OneUiSwitch({
+class UiSwitch extends StatelessWidget {
+  const UiSwitch({
     super.key,
     required this.value,
     required this.onChanged,
@@ -811,9 +811,9 @@ class OneUiSwitch extends StatelessWidget {
   }
 }
 
-/// Option item for [OneUiSegmentedControl].
-class OneUiSegmentOption<T> {
-  const OneUiSegmentOption({
+/// Option item for [UiSegmentedControl].
+class UiSegmentOption<T> {
+  const UiSegmentOption({
     required this.value,
     required this.label,
     this.icon,
@@ -825,8 +825,8 @@ class OneUiSegmentOption<T> {
 }
 
 /// Material 3 segmented selection control.
-class OneUiSegmentedControl<T> extends StatelessWidget {
-  const OneUiSegmentedControl({
+class UiSegmentedControl<T> extends StatelessWidget {
+  const UiSegmentedControl({
     super.key,
     required this.options,
     required this.value,
@@ -834,7 +834,7 @@ class OneUiSegmentedControl<T> extends StatelessWidget {
     this.enabled = true,
   });
 
-  final List<OneUiSegmentOption<T>> options;
+  final List<UiSegmentOption<T>> options;
   final T value;
   final ValueChanged<T> onChanged;
   final bool enabled;
@@ -881,12 +881,12 @@ class OneUiSegmentedControl<T> extends StatelessWidget {
 }
 
 /// Sticky bottom app bar for form and settings actions.
-class OneUiBottomActionBar extends StatelessWidget {
-  const OneUiBottomActionBar({
+class UiBottomActionBar extends StatelessWidget {
+  const UiBottomActionBar({
     super.key,
     required this.children,
     this.leading,
-    this.maxWidth = OneUiSpacing.formMaxWidth,
+    this.maxWidth = UiSpacing.formMaxWidth,
   });
 
   final List<Widget> children;
@@ -895,7 +895,7 @@ class OneUiBottomActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
     return Material(
       color: colors.chrome,

@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import '../utils/time_utils.dart';
-import 'one_ui_components.dart';
+import 'ui_components.dart';
 import 'wol_button.dart';
 
-/// Rounded One UI utility bar for refreshing the local ARP cache.
+/// Rounded utility bar for refreshing the local ARP cache.
 class ArpRefreshBar extends StatefulWidget {
   const ArpRefreshBar({
     super.key,
@@ -37,7 +37,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final lastRefreshLabel = widget.lastRefreshedAt == null
         ? null
         : 'Last refreshed: ${formatFriendlyTimestamp(context, widget.lastRefreshedAt!)}';
@@ -51,7 +51,7 @@ class _ArpRefreshBarState extends State<ArpRefreshBar> {
       child: Text(_isRefreshing ? 'Refreshing' : 'Refresh'),
     );
 
-    return OneUiCard(
+    return UiCard(
       radius: 22,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: LayoutBuilder(

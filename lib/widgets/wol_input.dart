@@ -53,7 +53,7 @@ class _WolInputState extends State<WolInput> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final useMono = widget.monospace || widget.obscureText;
     final suffixChildren = <Widget>[
       if (widget.suffix != null) widget.suffix!,

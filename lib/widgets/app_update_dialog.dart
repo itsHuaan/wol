@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/app_update_service.dart';
 import '../theme/app_theme.dart';
-import 'one_ui_components.dart';
+import 'ui_components.dart';
 import 'wol_button.dart';
 import 'wol_modal.dart';
 
@@ -116,7 +116,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final releaseNotes = widget.release.releaseNotes.isEmpty
         ? 'No release notes were provided.'
         : widget.release.releaseNotes;
@@ -142,7 +142,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: colors.surfaceVariant.withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(OneUiRadius.control),
+                      borderRadius: BorderRadius.circular(UiRadius.control),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,7 +158,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
                               ),
                             ),
                             const Spacer(),
-                            OneUiBadge(
+                            UiBadge(
                               label: _formatBytes(widget.release.fileSize),
                               monospace: true,
                             ),
@@ -201,7 +201,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
                   if (_isWorking && _downloadedApkPath == null) ...[
                     const SizedBox(height: 16),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(OneUiRadius.pill),
+                      borderRadius: BorderRadius.circular(UiRadius.pill),
                       child: LinearProgressIndicator(
                         value: _progress,
                         minHeight: 6,
@@ -222,7 +222,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
                   ],
                   if (_status != null || _error != null) ...[
                     const SizedBox(height: 14),
-                    OneUiInfoBanner(
+                    UiInfoBanner(
                       message: _error ?? _status!,
                       isError: _error != null,
                       icon: _error != null

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/app_settings.dart';
 
 /// Legacy tokens retained for compatibility while widgets migrate to
-/// [OneUiColors] via `context.oneUi`.
+/// [UiColors] via `context.uiColors`.
 abstract final class AppColors {
   static const Color graphite950 = Color(0xFF111319);
   static const Color graphite900 = Color(0xFF171A21);
@@ -27,7 +27,7 @@ abstract final class AppColors {
 }
 
 /// Breakpoints governing responsive navigation and layout density.
-abstract final class OneUiBreakpoints {
+abstract final class UiBreakpoints {
   static const double compact = 480;
   static const double tablet = 680;
   static const double desktop = 1024;
@@ -37,7 +37,7 @@ abstract final class OneUiBreakpoints {
 }
 
 /// Shared spacing values for clear hierarchy and comfortable touch zones.
-abstract final class OneUiSpacing {
+abstract final class UiSpacing {
   static const double xxs = 4;
   static const double xs = 8;
   static const double sm = 12;
@@ -51,7 +51,7 @@ abstract final class OneUiSpacing {
 }
 
 /// Shared shape sizes used by app content around Material components.
-abstract final class OneUiRadius {
+abstract final class UiRadius {
   static const double badge = 10;
   static const double chip = 8;
   static const double input = 12;
@@ -64,8 +64,8 @@ abstract final class OneUiRadius {
 
 /// Theme-aware colors retained for the app's custom content and status cues.
 @immutable
-class OneUiColors extends ThemeExtension<OneUiColors> {
-  const OneUiColors({
+class UiColors extends ThemeExtension<UiColors> {
+  const UiColors({
     required this.canvas,
     required this.surface,
     required this.surfaceVariant,
@@ -121,9 +121,9 @@ class OneUiColors extends ThemeExtension<OneUiColors> {
     brightness: brightness,
   );
 
-  factory OneUiColors.fromScheme(ColorScheme scheme) {
+  factory UiColors.fromScheme(ColorScheme scheme) {
     final isDark = scheme.brightness == Brightness.dark;
-    return OneUiColors(
+    return UiColors(
       canvas: scheme.surface,
       surface: scheme.surfaceContainerLow,
       surfaceVariant: scheme.surfaceContainerHighest,
@@ -149,10 +149,10 @@ class OneUiColors extends ThemeExtension<OneUiColors> {
     );
   }
 
-  static OneUiColors get light =>
-      OneUiColors.fromScheme(scheme(Brightness.light));
-  static OneUiColors get dark =>
-      OneUiColors.fromScheme(scheme(Brightness.dark));
+  static UiColors get light =>
+      UiColors.fromScheme(scheme(Brightness.light));
+  static UiColors get dark =>
+      UiColors.fromScheme(scheme(Brightness.dark));
 
   List<BoxShadow> get cardShadow => isDark
       ? const []
@@ -167,7 +167,7 @@ class OneUiColors extends ThemeExtension<OneUiColors> {
   ];
 
   @override
-  OneUiColors copyWith({
+  UiColors copyWith({
     Color? canvas,
     Color? surface,
     Color? surfaceVariant,
@@ -191,7 +191,7 @@ class OneUiColors extends ThemeExtension<OneUiColors> {
     Color? switchTrackOff,
     Color? switchThumb,
   }) {
-    return OneUiColors(
+    return UiColors(
       canvas: canvas ?? this.canvas,
       surface: surface ?? this.surface,
       surfaceVariant: surfaceVariant ?? this.surfaceVariant,
@@ -218,9 +218,9 @@ class OneUiColors extends ThemeExtension<OneUiColors> {
   }
 
   @override
-  OneUiColors lerp(ThemeExtension<OneUiColors>? other, double t) {
-    if (other is! OneUiColors) return this;
-    return OneUiColors(
+  UiColors lerp(ThemeExtension<UiColors>? other, double t) {
+    if (other is! UiColors) return this;
+    return UiColors(
       canvas: Color.lerp(canvas, other.canvas, t)!,
       surface: Color.lerp(surface, other.surface, t)!,
       surfaceVariant: Color.lerp(surfaceVariant, other.surfaceVariant, t)!,
@@ -255,9 +255,9 @@ extension AppThemeModeTheme on AppThemeMode {
   };
 }
 
-extension OneUiThemeContext on BuildContext {
-  OneUiColors get oneUi =>
-      Theme.of(this).extension<OneUiColors>() ?? OneUiColors.dark;
+extension UiThemeContext on BuildContext {
+  UiColors get uiColors =>
+      Theme.of(this).extension<UiColors>() ?? UiColors.dark;
 
   bool get isDarkMode => Theme.of(this).brightness == Brightness.dark;
 }
@@ -276,7 +276,7 @@ abstract final class AppTypography {
 
   static TextStyle sectionLabel(BuildContext context) {
     return Theme.of(context).textTheme.titleSmall!.copyWith(
-      color: context.oneUi.textSecondary,
+      color: context.uiColors.textSecondary,
       fontWeight: FontWeight.w600,
     );
   }
@@ -286,7 +286,7 @@ abstract final class AppTypography {
       fontSize: compact ? 26 : 32,
       fontWeight: FontWeight.w600,
       letterSpacing: -0.4,
-      color: context.oneUi.textPrimary,
+      color: context.uiColors.textPrimary,
     );
   }
 
@@ -338,8 +338,8 @@ abstract final class AppTheme {
     ColorScheme? colorSchemeOverride,
   }) {
     final isDark = brightness == Brightness.dark;
-    final colorScheme = colorSchemeOverride ?? OneUiColors.scheme(brightness);
-    final tokens = OneUiColors.fromScheme(colorScheme);
+    final colorScheme = colorSchemeOverride ?? UiColors.scheme(brightness);
+    final tokens = UiColors.fromScheme(colorScheme);
     final baseTextTheme = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
@@ -359,10 +359,10 @@ abstract final class AppTheme {
           ),
         );
     final controlShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(OneUiRadius.control),
+      borderRadius: BorderRadius.circular(UiRadius.control),
     );
     final fieldBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(OneUiRadius.input),
+      borderRadius: BorderRadius.circular(UiRadius.input),
       borderSide: BorderSide(color: colorScheme.outlineVariant),
     );
 
@@ -398,7 +398,7 @@ abstract final class AppTheme {
         elevation: 1,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(OneUiRadius.card),
+          borderRadius: BorderRadius.circular(UiRadius.card),
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -406,7 +406,7 @@ abstract final class AppTheme {
         surfaceTintColor: colorScheme.surfaceTint,
         elevation: 6,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(OneUiRadius.dialog),
+          borderRadius: BorderRadius.circular(UiRadius.dialog),
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
@@ -415,7 +415,7 @@ abstract final class AppTheme {
         elevation: 3,
         shadowColor: tokens.shadow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(OneUiRadius.control),
+          borderRadius: BorderRadius.circular(UiRadius.control),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
@@ -485,7 +485,7 @@ abstract final class AppTheme {
         elevation: 4,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(OneUiRadius.dialog),
+            top: Radius.circular(UiRadius.dialog),
           ),
         ),
       ),
@@ -497,7 +497,7 @@ abstract final class AppTheme {
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: colorScheme.inverseSurface,
-          borderRadius: BorderRadius.circular(OneUiRadius.control),
+          borderRadius: BorderRadius.circular(UiRadius.control),
         ),
         textStyle: TextStyle(
           color: colorScheme.onInverseSurface,
@@ -512,7 +512,7 @@ abstract final class AppTheme {
       ),
       scrollbarTheme: ScrollbarThemeData(
         thickness: WidgetStateProperty.all(6),
-        radius: const Radius.circular(OneUiRadius.pill),
+        radius: const Radius.circular(UiRadius.pill),
         thumbColor: WidgetStateProperty.all(
           tokens.textTertiary.withValues(alpha: isDark ? 0.45 : 0.35),
         ),

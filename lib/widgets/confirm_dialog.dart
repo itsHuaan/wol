@@ -13,7 +13,7 @@ Future<bool> showWolConfirmDialog({
   final result = await showDialog<bool>(
     context: context,
     barrierLabel: 'Dismiss dialog',
-    barrierColor: context.oneUi.backdrop,
+    barrierColor: context.uiColors.backdrop,
     builder: (dialogContext) => AlertDialog(
       icon: Icon(
         destructive ? Icons.delete_outline_rounded : Icons.help_outline_rounded,

@@ -31,7 +31,7 @@ class WolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final colorScheme = Theme.of(context).colorScheme;
     final isDisabled = disabled || isLoading || this.onPressed == null;
     final height = switch (size) {
@@ -41,7 +41,7 @@ class WolButton extends StatelessWidget {
       WolButtonSize.icon => 40.0,
     };
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(OneUiRadius.control),
+      borderRadius: BorderRadius.circular(UiRadius.control),
     );
     final buttonStyle = ButtonStyle(
       visualDensity: VisualDensity.standard,

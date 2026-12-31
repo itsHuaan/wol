@@ -16,7 +16,7 @@ import '../widgets/arp_refresh_bar.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/device_card.dart';
 import '../widgets/mobile_wake_view.dart';
-import '../widgets/one_ui_components.dart';
+import '../widgets/ui_components.dart';
 import '../widgets/toast_overlay.dart';
 import '../widgets/wol_button.dart';
 import 'device_form_page.dart';
@@ -24,7 +24,7 @@ import 'settings_page.dart';
 
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Unified responsive Samsung One UI Wake-on-LAN dashboard across mobile,
+/// Responsive Wake-on-LAN dashboard across mobile,
 /// tablet, and desktop layouts.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -52,7 +52,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     with TickerProviderStateMixin {
   List<Device> _devices = [];
   String? _selectedDeviceId;
-  OneUiNavDestination _activeDestination = OneUiNavDestination.devices;
+  UiNavDestination _activeDestination = UiNavDestination.devices;
   int _settingsPageRevision = 0;
   AppSettings _settings = const AppSettings();
   bool _isLoading = true;
@@ -107,7 +107,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         _devices = devices;
         _selectedDeviceId = selectedDeviceId;
         _settings = loadedSettings;
-        if (_activeDestination == OneUiNavDestination.devices) {
+        if (_activeDestination == UiNavDestination.devices) {
           _settingsPageRevision++;
         }
       });
@@ -377,7 +377,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   void _closeSettingsPage() {
     setState(() {
-      _activeDestination = OneUiNavDestination.devices;
+      _activeDestination = UiNavDestination.devices;
       _settingsPageRevision++;
     });
   }
@@ -407,23 +407,23 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
-  void _handleDestinationSelected(OneUiNavDestination destination) {
+  void _handleDestinationSelected(UiNavDestination destination) {
     if (_activeDestination == destination) return;
     setState(() => _activeDestination = destination);
   }
 
   void _openSettingsPage() {
-    _handleDestinationSelected(OneUiNavDestination.settings);
+    _handleDestinationSelected(UiNavDestination.settings);
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
 
     return PopScope<Object?>(
-      canPop: _activeDestination == OneUiNavDestination.devices,
+      canPop: _activeDestination == UiNavDestination.devices,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _activeDestination == OneUiNavDestination.settings) {
+        if (!didPop && _activeDestination == UiNavDestination.settings) {
           _closeSettingsPage();
         }
       },
@@ -432,10 +432,10 @@ class _DashboardScreenState extends State<DashboardScreen>
         body: LayoutBuilder(
           builder: (context, outerConstraints) {
             final outerWidth = outerConstraints.maxWidth;
-            final hasRailOrSidebar = outerWidth >= OneUiBreakpoints.tablet;
-            final hasSidebar = outerWidth >= OneUiBreakpoints.desktop;
+            final hasRailOrSidebar = outerWidth >= UiBreakpoints.tablet;
+            final hasSidebar = outerWidth >= UiBreakpoints.desktop;
 
-            return OneUiNavShell(
+            return UiNavShell(
               currentDestination: _activeDestination,
               onDestinationSelected: _handleDestinationSelected,
               child: IndexedStack(
@@ -445,15 +445,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                     builder: (context, constraints) {
                       final width = constraints.maxWidth;
                       final height = constraints.maxHeight;
-                      final isSm = width >= OneUiBreakpoints.compact;
+                      final isSm = width >= UiBreakpoints.compact;
                       final isTablet =
-                          hasRailOrSidebar || width >= OneUiBreakpoints.tablet;
+                          hasRailOrSidebar || width >= UiBreakpoints.tablet;
                       final isDesktop =
-                          hasSidebar || width >= OneUiBreakpoints.desktop;
-                      final isWide = width >= OneUiBreakpoints.wide;
+                          hasSidebar || width >= UiBreakpoints.desktop;
+                      final isWide = width >= UiBreakpoints.wide;
                       final isUltraShort =
-                          height < OneUiBreakpoints.ultraShortWindow;
-                      final needsScroll = height < OneUiBreakpoints.shortWindow;
+                          height < UiBreakpoints.ultraShortWindow;
+                      final needsScroll = height < UiBreakpoints.shortWindow;
 
                       final horizontalPadding = hasSidebar
                           ? 36.0
@@ -485,7 +485,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                           child: ConstrainedBox(
                                             constraints: const BoxConstraints(
                                               maxWidth:
-                                                  OneUiSpacing.pageMaxWidth,
+                                                  UiSpacing.pageMaxWidth,
                                             ),
                                             child: SafeArea(
                                               top:
@@ -546,7 +546,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                             child: ConstrainedBox(
                                               constraints: const BoxConstraints(
                                                 maxWidth:
-                                                    OneUiSpacing.pageMaxWidth,
+                                                    UiSpacing.pageMaxWidth,
                                               ),
                                               child: Padding(
                                                 padding: EdgeInsets.fromLTRB(
@@ -624,7 +624,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     required bool showSettingsButton,
     required bool showBrand,
   }) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final isVeryNarrow = availableWidth < 320;
     return SafeArea(
       bottom: false,
@@ -718,7 +718,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildWakeModeToggle(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final fullMode = _settings.syncArpWithWake;
     final activeColor = fullMode ? colors.primary : colors.textSecondary;
 
@@ -735,7 +735,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             : 'Magic packet only · tap for full wake',
         child: Material(
           color: fullMode ? colors.primarySoft : colors.surface,
-          borderRadius: BorderRadius.circular(OneUiRadius.pill),
+          borderRadius: BorderRadius.circular(UiRadius.pill),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => _setSyncArpWithWake(!fullMode),
@@ -743,7 +743,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               height: 36,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(OneUiRadius.pill),
+                borderRadius: BorderRadius.circular(UiRadius.pill),
                 border: Border.all(
                   color: fullMode
                       ? colors.primary.withValues(alpha: 0.45)
@@ -782,7 +782,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     required bool isCompact,
     required bool showWakeModeInHeader,
   }) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final countText = _isLoading ? '—' : '${_devices.length}';
 
     final titleBlock = Column(
@@ -866,7 +866,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             ],
           );
         }
-        if (constraints.maxWidth < OneUiBreakpoints.compact) {
+        if (constraints.maxWidth < UiBreakpoints.compact) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -933,7 +933,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     required bool isWide,
     required bool shortWindow,
   }) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
 
     if (_isLoading) {
       final cols = isWide ? 4 : (isDesktop ? 3 : (isTablet ? 2 : 1));
@@ -952,7 +952,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       height: 192,
                       decoration: BoxDecoration(
                         color: colors.surface,
-                        borderRadius: BorderRadius.circular(OneUiRadius.card),
+                        borderRadius: BorderRadius.circular(UiRadius.card),
                       ),
                     ),
                   ),
@@ -965,8 +965,8 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     if (_devices.isEmpty) {
       return SingleChildScrollView(
-        child: OneUiCard(
-          radius: OneUiRadius.panel,
+        child: UiCard(
+          radius: UiRadius.panel,
           padding: EdgeInsets.symmetric(
             horizontal: isTablet ? 48 : 18,
             vertical: isTablet ? 48 : 18,

@@ -11,7 +11,7 @@ import 'package:wol/screens/dashboard_screen.dart';
 import 'package:wol/services/network_discovery_service.dart';
 import 'package:wol/services/wol_service.dart';
 import 'package:wol/theme/app_theme.dart';
-import 'package:wol/widgets/one_ui_components.dart';
+import 'package:wol/widgets/ui_components.dart';
 import 'package:wol/widgets/toast_overlay.dart';
 
 void main() {
@@ -219,12 +219,12 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.ancestor(of: themeSelector, matching: find.byType(OneUiCard)),
+        find.ancestor(of: themeSelector, matching: find.byType(UiCard)),
         findsOneWidget,
       );
 
       // No bottom action bar or router Save/Cancel buttons until edited.
-      expect(find.byType(OneUiBottomActionBar), findsNothing);
+      expect(find.byType(UiBottomActionBar), findsNothing);
       expect(find.text('Save'), findsNothing);
       expect(find.text('Cancel'), findsNothing);
 
@@ -289,7 +289,7 @@ void main() {
       final routerCard = find
           .ancestor(
             of: find.byType(SegmentedButton<bool>),
-            matching: find.byType(OneUiCard),
+            matching: find.byType(UiCard),
           )
           .first;
       final timeoutField = find.descendant(

@@ -4,7 +4,7 @@ import '../models/device.dart';
 import '../models/discovered_device.dart';
 import '../services/network_discovery_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/one_ui_components.dart';
+import '../widgets/ui_components.dart';
 import '../widgets/wol_button.dart';
 import '../widgets/wol_input.dart';
 
@@ -15,10 +15,10 @@ Future<void> openDiscoverPage({
   Future<List<LocalSubnetInfo>> Function()? onGetSubnets,
   List<Device> existingDevices = const [],
   required ValueChanged<DiscoveredDevice> onSelect,
-  ValueChanged<OneUiNavDestination>? onNavigate,
+  ValueChanged<UiNavDestination>? onNavigate,
 }) async {
   await Navigator.of(context).push<void>(
-    OneUiPageRoute<void>(
+    UiPageRoute<void>(
       builder: (_) => DiscoverPage(
         onScan: onScan,
         onGetSubnets: onGetSubnets,
@@ -30,7 +30,7 @@ Future<void> openDiscoverPage({
   );
 }
 
-/// Dedicated Samsung One UI-inspired page for local network discovery.
+/// Dedicated responsive page for local network discovery.
 class DiscoverPage extends StatefulWidget {
   const DiscoverPage({
     super.key,
@@ -45,7 +45,7 @@ class DiscoverPage extends StatefulWidget {
   final Future<List<LocalSubnetInfo>> Function()? onGetSubnets;
   final List<Device> existingDevices;
   final ValueChanged<DiscoveredDevice> onSelect;
-  final ValueChanged<OneUiNavDestination>? onNavigate;
+  final ValueChanged<UiNavDestination>? onNavigate;
 
   @override
   State<DiscoverPage> createState() => _DiscoverPageState();
@@ -134,19 +134,19 @@ class _DiscoverPageState extends State<DiscoverPage>
     }).toList();
   }
 
-  void _handleDestination(OneUiNavDestination destination) {
+  void _handleDestination(UiNavDestination destination) {
     if (widget.onNavigate != null) {
       widget.onNavigate!(destination);
       return;
     }
-    if (destination == OneUiNavDestination.devices) {
+    if (destination == UiNavDestination.devices) {
       Navigator.of(context).pop();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final subnetLabel = _subnets.isNotEmpty
         ? _subnets.map((s) => '${s.subnetCidr} (${s.interfaceName})').join(', ')
         : null;
@@ -156,20 +156,20 @@ class _DiscoverPageState extends State<DiscoverPage>
       body: LayoutBuilder(
         builder: (context, outerConstraints) {
           final hasRailOrSidebar =
-              outerConstraints.maxWidth >= OneUiBreakpoints.tablet;
+              outerConstraints.maxWidth >= UiBreakpoints.tablet;
 
-          return OneUiNavShell(
-            currentDestination: OneUiNavDestination.devices,
+          return UiNavShell(
+            currentDestination: UiNavDestination.devices,
             onDestinationSelected: _handleDestination,
             showMobileBottomNav: false,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final height = constraints.maxHeight;
-                final isCompact = height < OneUiBreakpoints.shortWindow;
+                final isCompact = height < UiBreakpoints.shortWindow;
                 final horizontalPadding = hasRailOrSidebar ? 32.0 : 16.0;
 
-                return OneUiCollapsibleBody(
-                  maxWidth: OneUiSpacing.discoverMaxWidth,
+                return UiCollapsibleBody(
+                  maxWidth: UiSpacing.discoverMaxWidth,
                   horizontalPadding: horizontalPadding,
                   compact: isCompact,
                   showBackButton: !hasRailOrSidebar,
@@ -208,10 +208,10 @@ class _DiscoverPageState extends State<DiscoverPage>
   }
 
   Widget _buildBody(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
 
     if (_isLoading && _devices.isEmpty) {
-      return OneUiCard(
+      return UiCard(
         padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -258,7 +258,7 @@ class _DiscoverPageState extends State<DiscoverPage>
     }
 
     if (_error != null) {
-      return OneUiCard(
+      return UiCard(
         padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -294,7 +294,7 @@ class _DiscoverPageState extends State<DiscoverPage>
     }
 
     if (_devices.isEmpty) {
-      return OneUiCard(
+      return UiCard(
         padding: const EdgeInsets.symmetric(vertical: 44, horizontal: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -348,7 +348,7 @@ class _DiscoverPageState extends State<DiscoverPage>
       children: [
         if (_isLoading) ...[
           ClipRRect(
-            borderRadius: BorderRadius.circular(OneUiRadius.pill),
+            borderRadius: BorderRadius.circular(UiRadius.pill),
             child: LinearProgressIndicator(
               minHeight: 4,
               backgroundColor: colors.surfaceVariant,
@@ -358,7 +358,7 @@ class _DiscoverPageState extends State<DiscoverPage>
           const SizedBox(height: 14),
         ],
         if (hasMissingMacs) ...[
-          const OneUiInfoBanner(
+          const UiInfoBanner(
             message: 'OS privacy restrictions prevent reading MAC addresses on some devices. Select a host to pre-fill its subnet, then enter its MAC address.',
           ),
           const SizedBox(height: 14),
@@ -391,7 +391,7 @@ class _DiscoverPageState extends State<DiscoverPage>
           const SizedBox(height: 16),
         ],
         if (visibleDevices.isEmpty)
-          OneUiCard(
+          UiCard(
             padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
             child: Text(
               'No hosts match "$_filterQuery"',
@@ -400,12 +400,12 @@ class _DiscoverPageState extends State<DiscoverPage>
             ),
           )
         else ...[
-          OneUiSectionHeader(
+          UiSectionHeader(
             title: 'Reachable hosts',
             subtitle:
                 '${visibleDevices.length} device${visibleDevices.length == 1 ? '' : 's'} ready to add',
           ),
-          OneUiGroupedCard(
+          UiGroupedCard(
             dividerIndent: 70,
             children: [
               for (final device in visibleDevices)
@@ -438,7 +438,7 @@ class _DiscoveredDeviceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.oneUi;
+    final colors = context.uiColors;
     final macLabel = device.hasMacAddress
         ? device.macAddress!
         : 'Enter MAC manually';
@@ -479,7 +479,7 @@ class _DiscoveredDeviceRow extends StatelessWidget {
                       ),
                       if (alreadySaved) ...[
                         const SizedBox(width: 8),
-                        OneUiBadge(
+                        UiBadge(
                           label: 'Saved',
                           color: colors.success,
                           backgroundColor: colors.successSoft,
