@@ -181,6 +181,7 @@ class UiPageHeader extends StatelessWidget {
     this.trailing,
     this.showBackButton = false,
     this.onBack,
+    this.backEnabled = true,
     this.compact = false,
     this.horizontalPadding = 20,
   });
@@ -192,6 +193,7 @@ class UiPageHeader extends StatelessWidget {
   final Widget? trailing;
   final bool showBackButton;
   final VoidCallback? onBack;
+  final bool backEnabled;
   final bool compact;
   final double horizontalPadding;
 
@@ -215,7 +217,9 @@ class UiPageHeader extends StatelessWidget {
               children: [
                 if (showBackButton)
                   _BackIconButton(
-                    onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+                    onPressed: backEnabled
+                        ? onBack ?? () => Navigator.of(context).maybePop()
+                        : null,
                   ),
                 if (leading != null) ...[
                   if (showBackButton) const SizedBox(width: 8),
@@ -272,6 +276,7 @@ class UiCollapsibleBody extends StatefulWidget {
     this.trailing,
     this.showBackButton = false,
     this.onBack,
+    this.backEnabled = true,
     this.maxWidth = UiSpacing.formMaxWidth,
     this.horizontalPadding = 16,
     this.compact = false,
@@ -284,6 +289,7 @@ class UiCollapsibleBody extends StatefulWidget {
   final Widget? trailing;
   final bool showBackButton;
   final VoidCallback? onBack;
+  final bool backEnabled;
   final double maxWidth;
   final double horizontalPadding;
   final bool compact;
@@ -305,16 +311,26 @@ class _UiCollapsibleBodyState extends State<UiCollapsibleBody> {
   Widget build(BuildContext context) {
     final colors = context.uiColors;
     final hasTopActions = widget.showBackButton || widget.trailing != null;
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textScale = textScaler.scale(14) / 14;
     final topPadding = MediaQuery.paddingOf(context).top;
-    final minBarHeight = topPadding + (hasTopActions ? 60.0 : 52.0);
-    final extraSubtitleHeight = widget.subtitle != null ? 26.0 : 0.0;
-    final extraEyebrowHeight = widget.eyebrow != null ? 24.0 : 0.0;
+    final minBarHeight = topPadding + (hasTopActions ? 60.0 : 52.0) * textScale;
+    final extraSubtitleHeight =
+        (widget.subtitle != null ? 26.0 : 0.0) * textScale;
+    final extraEyebrowHeight =
+        (widget.eyebrow != null ? 24.0 : 0.0) * textScale;
     final baseExpanded = hasTopActions
         ? (widget.compact ? 98.0 : 104.0)
         : (widget.compact ? 64.0 : 72.0);
     final expandedBarHeight =
-        topPadding + baseExpanded + extraEyebrowHeight + extraSubtitleHeight;
-    final range = (expandedBarHeight - minBarHeight).clamp(1.0, 220.0);
+        topPadding +
+        baseExpanded * textScale +
+        extraEyebrowHeight +
+        extraSubtitleHeight;
+    final range = (expandedBarHeight - minBarHeight).clamp(
+      1.0,
+      220.0 * textScale,
+    );
 
     return Stack(
       children: [
@@ -324,7 +340,7 @@ class _UiCollapsibleBodyState extends State<UiCollapsibleBody> {
             widget.horizontalPadding,
             expandedBarHeight + 8,
             widget.horizontalPadding,
-            28,
+            28 * textScale,
           ),
           child: Center(
             child: ConstrainedBox(
@@ -353,15 +369,24 @@ class _UiCollapsibleBodyState extends State<UiCollapsibleBody> {
               final titleSize = widget.compact
                   ? (24.0 - (5.0 * t))
                   : (30.0 - (11.0 * t));
-              final collapsedLeft = widget.showBackButton ? 58.0 : 4.0;
-              final titleLeft = 4.0 + (collapsedLeft - 4.0) * t;
-              final collapsedBottom = hasTopActions ? 17.0 : 14.0;
-              final expandedBottom = widget.subtitle != null ? 32.0 : 12.0;
+              final collapsedLeft =
+                  (widget.showBackButton ? 58.0 : 4.0) * textScale;
+              final titleLeft =
+                  (4.0 + (collapsedLeft / textScale - 4.0) * t) * textScale;
+              final collapsedBottom = (hasTopActions ? 17.0 : 14.0) * textScale;
+              final expandedBottom =
+                  (widget.subtitle != null ? 32.0 : 12.0) * textScale;
               final titleBottom =
                   expandedBottom + (collapsedBottom - expandedBottom) * t;
               final titleRight = widget.trailing != null
-                  ? 132.0 * t + 4.0
-                  : 4.0;
+                  ? (132.0 * t + 4.0) * textScale
+                  : 4.0 * textScale;
+              final eyebrowBottom = textScale <= 1
+                  ? titleBottom + 40.0
+                  : titleBottom +
+                        textScaler.scale(titleSize * 1.15) +
+                        textScaler.scale(11 * 1.3) +
+                        8 * textScale;
 
               return SizedBox(
                 height: currentHeight,
@@ -396,7 +421,7 @@ class _UiCollapsibleBodyState extends State<UiCollapsibleBody> {
                                   Positioned(
                                     left: 4,
                                     right: 4,
-                                    bottom: titleBottom + 40,
+                                    bottom: eyebrowBottom,
                                     child: Opacity(
                                       opacity: fadeMeta,
                                       child: Text(
@@ -433,7 +458,7 @@ class _UiCollapsibleBodyState extends State<UiCollapsibleBody> {
                                   Positioned(
                                     left: 4,
                                     right: 4,
-                                    bottom: 8,
+                                    bottom: 8 * textScale,
                                     child: Opacity(
                                       opacity: fadeMeta,
                                       child: Text(
@@ -449,19 +474,20 @@ class _UiCollapsibleBodyState extends State<UiCollapsibleBody> {
                                   ),
                                 if (hasTopActions)
                                   Positioned(
-                                    top: 8,
+                                    top: 8 * textScale,
                                     left: 0,
                                     right: 0,
-                                    height: 44,
+                                    height: 44 * textScale,
                                     child: Row(
                                       children: [
                                         if (widget.showBackButton)
                                           _BackIconButton(
-                                            onPressed:
-                                                widget.onBack ??
-                                                () =>
-                                                    Navigator.of(context)
-                                                        .maybePop(),
+                                            onPressed: widget.backEnabled
+                                                ? widget.onBack ??
+                                                      () =>
+                                                          Navigator.of(context)
+                                                              .maybePop()
+                                                : null,
                                           ),
                                         const Spacer(),
                                         ?widget.trailing,
@@ -488,7 +514,7 @@ class _UiCollapsibleBodyState extends State<UiCollapsibleBody> {
 class _BackIconButton extends StatelessWidget {
   const _BackIconButton({required this.onPressed});
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -792,7 +818,7 @@ class UiSwitch extends StatelessWidget {
   });
 
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
   final String semanticsLabel;
 
   @override
@@ -813,11 +839,7 @@ class UiSwitch extends StatelessWidget {
 
 /// Option item for [UiSegmentedControl].
 class UiSegmentOption<T> {
-  const UiSegmentOption({
-    required this.value,
-    required this.label,
-    this.icon,
-  });
+  const UiSegmentOption({required this.value, required this.label, this.icon});
 
   final T value;
   final String label;

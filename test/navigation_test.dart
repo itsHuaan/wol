@@ -4,13 +4,17 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:wol/main.dart';
 import 'package:wol/models/app_settings.dart';
+import 'package:wol/models/device.dart';
 import 'package:wol/repositories/device_repository.dart';
 import 'package:wol/repositories/local_storage.dart';
 import 'package:wol/repositories/settings_repository.dart';
 import 'package:wol/screens/dashboard_screen.dart';
+import 'package:wol/services/device_transfer_service.dart';
 import 'package:wol/services/network_discovery_service.dart';
 import 'package:wol/services/wol_service.dart';
 import 'package:wol/theme/app_theme.dart';
+import 'package:wol/utils/mac_utils.dart';
+import 'package:wol/utils/network_validators.dart';
 import 'package:wol/widgets/ui_components.dart';
 import 'package:wol/widgets/toast_overlay.dart';
 
@@ -18,9 +22,10 @@ void main() {
   late DeviceRepository deviceRepository;
   late SettingsRepository settingsRepository;
   late ToastController toastController;
+  late MemoryLocalStorage storage;
 
   setUp(() {
-    final storage = MemoryLocalStorage();
+    storage = MemoryLocalStorage();
     deviceRepository = DeviceRepository(storage: storage);
     settingsRepository = SettingsRepository(storage: storage);
     toastController = ToastController();
@@ -28,6 +33,96 @@ void main() {
 
   tearDown(() {
     toastController.dispose();
+  });
+
+  test('unreadable settings do not block or overwrite devices', () async {
+    await storage.writeString('devices', '[]');
+    await storage.writeString('settings', '{');
+
+    await expectLater(settingsRepository.loadSettings(), throwsFormatException);
+    expect(await deviceRepository.loadDevices(), isEmpty);
+    await expectLater(
+      settingsRepository.saveSettings(const AppSettings()),
+      throwsStateError,
+    );
+    expect(await storage.readString('settings'), '{');
+  });
+
+  test('concurrent wake history writes preserve both devices', () async {
+    final first = await deviceRepository.addDevice(
+      name: 'First',
+      macAddress: '00:11:22:33:44:55',
+      host: '192.168.1.10',
+      port: 9,
+    );
+    final second = await deviceRepository.addDevice(
+      name: 'Second',
+      macAddress: '00:11:22:33:44:66',
+      host: '192.168.1.11',
+      port: 9,
+    );
+    final otherEngineRepository = DeviceRepository(storage: storage);
+    final firstWake = DateTime.utc(2026, 1, 1);
+    final secondWake = DateTime.utc(2026, 1, 2);
+
+    await Future.wait([
+      deviceRepository.recordWake(first.id, at: firstWake),
+      otherEngineRepository.recordWake(second.id, at: secondWake),
+    ]);
+
+    final devices = await deviceRepository.loadDevices();
+    expect(
+      devices.singleWhere((device) => device.id == first.id).lastWokenAt,
+      firstWake,
+    );
+    expect(
+      devices.singleWhere((device) => device.id == second.id).lastWokenAt,
+      secondWake,
+    );
+  });
+
+  test('legacy per-device wakeMode is ignored and no longer exported', () {
+    final device = Device.fromJson({
+      'id': 'legacy',
+      'name': 'Legacy',
+      'macAddress': '00:11:22:33:44:55',
+      'wakeMode': 'full',
+    });
+
+    expect(device.toJson().containsKey('wakeMode'), isFalse);
+  });
+
+  test('labelled MAC pastes and host validation keep useful formats', () {
+    expect(formatMacAddress('MAC: 00:11:22:33:44:55'), '00:11:22:33:44:55');
+    expect(
+      formatMacAddress('Physical Address. . . : 00-11-22-33-44-55'),
+      '00:11:22:33:44:55',
+    );
+    expect(formatMacAddress('001122334455'), '00:11:22:33:44:55');
+    expect(validateHost('999.1.1.1'), isFalse);
+    expect(validateHost('router.example.net'), isTrue);
+    expect(validateHost('http://router.local/path'), isTrue);
+    expect(validateHost('2001:db8::1'), isTrue);
+    expect(hostInputIncludesPort('router.local:9'), isTrue);
+  });
+
+  test('empty replacement imports never clear saved devices', () async {
+    final saved = await deviceRepository.addDevice(
+      name: 'Saved',
+      macAddress: '00:11:22:33:44:55',
+      host: '192.168.1.10',
+      port: 9,
+    );
+
+    await expectLater(
+      DeviceTransferService.applyDevices(
+        repository: deviceRepository,
+        imported: const [],
+        replace: true,
+      ),
+      throwsFormatException,
+    );
+    expect((await deviceRepository.loadDevices()).single.id, saved.id);
   });
 
   Future<void> pumpDashboard(WidgetTester tester, {Size? size}) async {
@@ -157,6 +252,9 @@ void main() {
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
+      await settingsRepository.saveSettings(
+        const AppSettings(syncArpWithWake: true),
+      );
 
       await tester.pumpWidget(
         WolApp(
@@ -259,6 +357,7 @@ void main() {
         (await settingsRepository.loadSettings()).routerInsecureTls,
         isTrue,
       );
+      expect((await settingsRepository.loadSettings()).syncArpWithWake, isTrue);
 
       // Restarting restores auto-saved theme and security settings.
       await tester.pumpWidget(
@@ -296,6 +395,7 @@ void main() {
         of: routerCard,
         matching: find.byType(TextField).at(1),
       );
+      await tester.ensureVisible(timeoutField);
       await tester.enterText(timeoutField, '25');
       await tester.pumpAndSettle();
       expect(
@@ -308,17 +408,26 @@ void main() {
       );
 
       // Reverting back to original value hides Save/Cancel again.
+      await tester.ensureVisible(timeoutField);
       await tester.enterText(timeoutField, '10');
       await tester.pumpAndSettle();
       expect(find.text('Save'), findsNothing);
       expect(find.text('Cancel'), findsNothing);
 
       // Cancel discards unsaved router edits and hides Save/Cancel.
+      await tester.ensureVisible(timeoutField);
       await tester.enterText(timeoutField, '30');
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(of: routerCard, matching: find.text('Cancel')),
+      final cancelButton = find.descendant(
+        of: routerCard,
+        matching: find.text('Cancel'),
       );
+      await Scrollable.ensureVisible(
+        tester.element(cancelButton),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(cancelButton);
       await tester.pumpAndSettle();
       expect(
         (await settingsRepository.loadSettings()).requestTimeoutSeconds,
@@ -329,7 +438,13 @@ void main() {
 
       // Save persists router edits while keeping Settings open and preserving
       // auto-saved Theme and Security settings.
+      await tester.ensureVisible(timeoutField);
       await tester.enterText(timeoutField, '20');
+      await tester.pumpAndSettle();
+      await Scrollable.ensureVisible(
+        tester.element(themeSelector),
+        alignment: 0.5,
+      );
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(of: themeSelector, matching: find.text('Light')),
@@ -345,14 +460,22 @@ void main() {
       );
       expect(find.text('Save'), findsOneWidget);
 
-      await tester.tap(
-        find.descendant(of: routerCard, matching: find.text('Save')),
+      final saveButton = find.descendant(
+        of: routerCard,
+        matching: find.text('Save'),
       );
+      await Scrollable.ensureVisible(
+        tester.element(saveButton),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
       final saved = await settingsRepository.loadSettings();
       expect(saved.requestTimeoutSeconds, 20);
       expect(saved.themeMode, AppThemeMode.light);
       expect(saved.routerInsecureTls, isTrue);
+      expect(saved.syncArpWithWake, isTrue);
       expect(find.text('Router integration'), findsOneWidget);
       expect(find.text('Save'), findsNothing);
       expect(find.text('Cancel'), findsNothing);

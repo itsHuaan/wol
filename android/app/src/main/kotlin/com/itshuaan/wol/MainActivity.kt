@@ -2,6 +2,7 @@ package com.itshuaan.wol
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -15,6 +16,14 @@ class MainActivity : FlutterActivity() {
     private var pendingWidgetWakeDeviceId: String? = null
     private var pendingDeviceFileResult: MethodChannel.Result? = null
     private var pendingDeviceExportJson: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (!updateFilesCleanedForProcess) {
+            cleanupUpdateFiles()
+            updateFilesCleanedForProcess = true
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -129,11 +138,6 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        cleanupUpdateFiles()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -301,6 +305,7 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        private var updateFilesCleanedForProcess = false
         private const val REQUEST_EXPORT_DEVICES = 7311
         private const val REQUEST_IMPORT_DEVICES = 7312
     }

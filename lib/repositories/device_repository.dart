@@ -1,31 +1,68 @@
 import '../models/device.dart';
-import '../models/wake_mode.dart';
 import 'local_storage.dart';
 
 class DeviceRepository {
   DeviceRepository({LocalStorage? storage})
-      : _storage = storage ?? FileLocalStorage();
+    : _storage = storage ?? FileLocalStorage();
 
   static const String _storageKey = 'devices';
   static const String _selectedDeviceStorageKey = 'selected_device_id';
   static int _idCounter = 0;
 
   final LocalStorage _storage;
+  bool _loadFailed = false;
 
   Future<List<Device>> loadDevices() async {
-    final rawList = await _storage.readJsonList(_storageKey);
-    if (rawList == null) return [];
-
-    return rawList
-        .whereType<Map<String, dynamic>>()
-        .map(Device.fromJson)
-        .toList();
+    try {
+      final rawList = await _storage.readJsonList(_storageKey);
+      if (rawList != null &&
+          rawList.any((entry) => entry is! Map<String, dynamic>)) {
+        throw const FormatException(
+          'Stored device list contains invalid data.',
+        );
+      }
+      final devices = rawList == null
+          ? <Device>[]
+          : rawList.cast<Map<String, dynamic>>().map(Device.fromJson).toList();
+      _loadFailed = false;
+      return devices;
+    } catch (_) {
+      _loadFailed = true;
+      rethrow;
+    }
   }
 
   Future<void> saveDevices(List<Device> devices) async {
+    if (_loadFailed) {
+      throw StateError(
+        'Devices could not be read; refusing to overwrite them.',
+      );
+    }
+    await loadDevices();
+    await _storage.withExclusiveLock(_storageKey, () => _writeDevices(devices));
+  }
+
+  Future<void> mergeDevices(List<Device> imported) async {
+    if (_loadFailed) {
+      throw StateError(
+        'Devices could not be read; refusing to overwrite them.',
+      );
+    }
+    await _storage.withExclusiveLock(_storageKey, () async {
+      final merged = <String, Device>{
+        for (final device in await loadDevices()) device.id: device,
+      };
+      for (final device in imported) {
+        merged[device.id] = device;
+      }
+      await _writeDevices(merged.values.toList());
+    });
+  }
+
+  Future<void> _writeDevices(List<Device> devices) async {
     await _storage.writeJson(
       _storageKey,
-      devices.map((d) => d.toJson()).toList(),
+      devices.map((device) => device.toJson()).toList(),
     );
   }
 
@@ -48,62 +85,71 @@ class DeviceRepository {
     required int port,
     int? internalPort,
     int packetCount = 1,
-    WakeMode wakeMode = WakeMode.magic,
     bool internalNetwork = false,
   }) async {
-    final devices = await loadDevices();
-    final now = DateTime.now();
-    final created = Device(
-      id: _generateId(now, devices),
-      name: name.trim(),
-      macAddress: macAddress.trim().toUpperCase(),
-      host: host.trim().isEmpty ? '255.255.255.255' : host.trim(),
-      port: port,
-      internalPort: internalPort,
-      packetCount: packetCount < 1 ? 1 : packetCount,
-      wakeMode: wakeMode,
-      internalNetwork: internalNetwork,
-      createdAt: now,
-      updatedAt: now,
-    );
-    devices.add(created);
-    await saveDevices(devices);
-    return created;
+    return _storage.withExclusiveLock(_storageKey, () async {
+      final devices = await loadDevices();
+      final now = DateTime.now();
+      final created = Device(
+        id: _generateId(now, devices),
+        name: name.trim(),
+        macAddress: macAddress.trim().toUpperCase(),
+        host: host.trim().isEmpty ? '255.255.255.255' : host.trim(),
+        port: port,
+        internalPort: internalPort,
+        packetCount: packetCount < 1 ? 1 : packetCount,
+        internalNetwork: internalNetwork,
+        createdAt: now,
+        updatedAt: now,
+      );
+      devices.add(created);
+      await _writeDevices(devices);
+      return created;
+    });
   }
 
   Future<Device> updateDevice(Device updated) async {
-    final devices = await loadDevices();
-    final idx = devices.indexWhere((d) => d.id == updated.id);
-    if (idx == -1) {
-      throw StateError('Device ${updated.id} not found');
-    }
-    final saved = updated.copyWith(
-      name: updated.name.trim(),
-      macAddress: updated.macAddress.trim().toUpperCase(),
-      host: updated.host.trim().isEmpty ? '255.255.255.255' : updated.host.trim(),
-      updatedAt: DateTime.now(),
-    );
-    devices[idx] = saved;
-    await saveDevices(devices);
-    return saved;
+    return _storage.withExclusiveLock(_storageKey, () async {
+      final devices = await loadDevices();
+      final idx = devices.indexWhere((device) => device.id == updated.id);
+      if (idx == -1) {
+        throw StateError('Device ${updated.id} not found');
+      }
+      final saved = updated.copyWith(
+        name: updated.name.trim(),
+        macAddress: updated.macAddress.trim().toUpperCase(),
+        host: updated.host.trim().isEmpty
+            ? '255.255.255.255'
+            : updated.host.trim(),
+        lastWokenAt: devices[idx].lastWokenAt,
+        updatedAt: DateTime.now(),
+      );
+      devices[idx] = saved;
+      await _writeDevices(devices);
+      return saved;
+    });
   }
 
   Future<void> deleteDevice(String deviceId) async {
-    final devices = await loadDevices();
-    devices.removeWhere((d) => d.id == deviceId);
-    await saveDevices(devices);
+    await _storage.withExclusiveLock(_storageKey, () async {
+      final devices = await loadDevices();
+      devices.removeWhere((device) => device.id == deviceId);
+      await _writeDevices(devices);
+    });
   }
 
   /// Persists the most recent wake packet dispatch timestamp without altering
   /// edit metadata (`updatedAt`).
   Future<Device?> recordWake(String deviceId, {DateTime? at}) async {
-    final devices = await loadDevices();
-    final idx = devices.indexWhere((d) => d.id == deviceId);
-    if (idx == -1) return null;
-    final saved = devices[idx].copyWith(lastWokenAt: at ?? DateTime.now());
-    devices[idx] = saved;
-    await saveDevices(devices);
-    return saved;
+    return _storage.withExclusiveLock(_storageKey, () async {
+      final devices = await loadDevices();
+      final idx = devices.indexWhere((device) => device.id == deviceId);
+      if (idx == -1) return null;
+      final saved = devices[idx].copyWith(lastWokenAt: at ?? DateTime.now());
+      devices[idx] = saved;
+      await _writeDevices(devices);
+      return saved;
+    });
   }
 
   String _generateId(DateTime now, Iterable<Device> existing) {

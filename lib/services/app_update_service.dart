@@ -91,7 +91,9 @@ class AppUpdateService {
       final response = await request.close().timeout(
         const Duration(seconds: 30),
       );
-      final responseBody = await utf8.decoder.bind(response).join();
+      final responseBody = await utf8.decoder
+          .bind(response.timeout(const Duration(seconds: 30)))
+          .join();
       if (response.statusCode != HttpStatus.ok) {
         throw HttpException(
           'GitHub returned HTTP ${response.statusCode} while checking for updates.',
@@ -265,7 +267,9 @@ class AppUpdateService {
       final sink = temporaryFile.openWrite();
       var receivedBytes = 0;
       try {
-        await for (final chunk in response) {
+        await for (final chunk in response.timeout(
+          const Duration(minutes: 2),
+        )) {
           sink.add(chunk);
           receivedBytes += chunk.length;
           onProgress(receivedBytes, release.fileSize);
@@ -441,7 +445,7 @@ class AppUpdateService {
     );
 
     final bytes = BytesBuilder(copy: false);
-    await for (final chunk in response) {
+    await for (final chunk in response.timeout(const Duration(seconds: 30))) {
       if (bytes.length + chunk.length > maxBytes) {
         throw const FormatException('A release metadata asset is too large.');
       }
@@ -489,7 +493,7 @@ class AppUpdateService {
       }
 
       final location = response.headers.value(HttpHeaders.locationHeader);
-      await response.drain<void>();
+      await response.timeout(timeout).drain<void>();
       if (location == null) {
         throw const HttpException('The GitHub release redirect is incomplete.');
       }

@@ -14,6 +14,8 @@ class WolInput extends StatefulWidget {
     this.error,
     this.obscureText = false,
     this.monospace = false,
+    this.autocorrect = false,
+    this.enableSuggestions = false,
     this.keyboardType,
     this.inputFormatters,
     this.maxLength,
@@ -33,6 +35,8 @@ class WolInput extends StatefulWidget {
   final String? error;
   final bool obscureText;
   final bool monospace;
+  final bool autocorrect;
+  final bool enableSuggestions;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final int? maxLength;
@@ -76,6 +80,8 @@ class _WolInputState extends State<WolInput> {
       enabled: widget.enabled,
       autofocus: widget.autofocus,
       obscureText: widget.obscureText && !_showPassword,
+      autocorrect: widget.autocorrect,
+      enableSuggestions: widget.enableSuggestions,
       keyboardType: widget.keyboardType,
       inputFormatters: widget.inputFormatters,
       maxLength: widget.maxLength,

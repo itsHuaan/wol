@@ -104,6 +104,7 @@ class WolModalHeader extends StatelessWidget {
     this.trailing,
     this.onClose,
     this.backButton = false,
+    this.closeEnabled = true,
   });
 
   final String title;
@@ -112,6 +113,7 @@ class WolModalHeader extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onClose;
   final bool backButton;
+  final bool closeEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -200,7 +202,9 @@ class WolModalHeader extends StatelessWidget {
               width: 44,
               height: 44,
               child: IconButton(
-                onPressed: onClose ?? () => Navigator.of(context).pop(),
+                onPressed: closeEnabled
+                    ? onClose ?? () => Navigator.of(context).pop()
+                    : null,
                 tooltip: 'Close dialog',
                 icon: Icon(
                   Icons.close_rounded,

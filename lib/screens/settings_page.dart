@@ -63,6 +63,8 @@ class SettingsPage extends StatefulWidget {
     this.embedded = false,
     this.showBackButton,
     this.onClose,
+    this.settingsReady = true,
+    this.settingsLoadError,
   });
 
   final AppSettings initialSettings;
@@ -78,6 +80,8 @@ class SettingsPage extends StatefulWidget {
   final bool embedded;
   final bool? showBackButton;
   final VoidCallback? onClose;
+  final bool settingsReady;
+  final String? settingsLoadError;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -107,6 +111,7 @@ class _SettingsPageState extends State<SettingsPage> {
   String? _lanRouterHostError;
   String? _wanRouterHostError;
   String? _saveError;
+  String? _routerSaveError;
   late final Future<String?> _appVersion;
 
   List<TextEditingController> get _routerControllers => [
@@ -118,6 +123,18 @@ class _SettingsPageState extends State<SettingsPage> {
     _wanRouterPassController,
     _timeoutController,
   ];
+
+  void _syncControllerIfUnchanged(
+    TextEditingController controller,
+    String previousValue,
+    String latestValue, {
+    String Function(String value)? normalize,
+  }) {
+    final normalizeValue = normalize ?? (value) => value;
+    if (normalizeValue(controller.text) == normalizeValue(previousValue)) {
+      controller.text = latestValue;
+    }
+  }
 
   @override
   void initState() {
@@ -154,6 +171,68 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   @override
+  void didUpdateWidget(covariant SettingsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.initialSettings, widget.initialSettings)) return;
+
+    final previous = _savedSettings;
+    final latest = widget.initialSettings;
+    for (final controller in _routerControllers) {
+      controller.removeListener(_handleRouterFieldChanged);
+    }
+    _syncControllerIfUnchanged(
+      _lanRouterHostController,
+      _baseUrlFromStored(previous.internalRouterHost),
+      _baseUrlFromStored(latest.internalRouterHost),
+      normalize: _baseUrlFromStored,
+    );
+    _syncControllerIfUnchanged(
+      _lanRouterUserController,
+      previous.internalRouterUser,
+      latest.internalRouterUser,
+      normalize: (value) => value.trim(),
+    );
+    _syncControllerIfUnchanged(
+      _lanRouterPassController,
+      previous.internalRouterPassword,
+      latest.internalRouterPassword,
+    );
+    _syncControllerIfUnchanged(
+      _wanRouterHostController,
+      _baseUrlFromStored(previous.routerHost),
+      _baseUrlFromStored(latest.routerHost),
+      normalize: _baseUrlFromStored,
+    );
+    _syncControllerIfUnchanged(
+      _wanRouterUserController,
+      previous.routerUser,
+      latest.routerUser,
+      normalize: (value) => value.trim(),
+    );
+    _syncControllerIfUnchanged(
+      _wanRouterPassController,
+      previous.routerPassword,
+      latest.routerPassword,
+    );
+    _syncControllerIfUnchanged(
+      _timeoutController,
+      previous.requestTimeoutSeconds.toString(),
+      latest.requestTimeoutSeconds.toString(),
+      normalize: (value) => value.trim(),
+    );
+    for (final controller in _routerControllers) {
+      controller.addListener(_handleRouterFieldChanged);
+    }
+
+    _savedSettings = latest;
+    if (_themeMode == previous.themeMode) _themeMode = latest.themeMode;
+    if (_routerInsecureTls == previous.routerInsecureTls) {
+      _routerInsecureTls = latest.routerInsecureTls;
+    }
+    _hasRouterChanges = _computeHasRouterChanges();
+  }
+
+  @override
   void dispose() {
     for (final controller in _routerControllers) {
       controller.removeListener(_handleRouterFieldChanged);
@@ -179,8 +258,11 @@ class _SettingsPageState extends State<SettingsPage> {
 
   void _handleRouterFieldChanged() {
     final dirty = _computeHasRouterChanges();
-    if (dirty != _hasRouterChanges && mounted) {
-      setState(() => _hasRouterChanges = dirty);
+    if ((dirty != _hasRouterChanges || _routerSaveError != null) && mounted) {
+      setState(() {
+        _hasRouterChanges = dirty;
+        _routerSaveError = null;
+      });
     }
   }
 
@@ -199,6 +281,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _lanRouterHostError = null;
       _wanRouterHostError = null;
       _saveError = null;
+      _routerSaveError = null;
     });
   }
 
@@ -206,6 +289,7 @@ class _SettingsPageState extends State<SettingsPage> {
     AppThemeMode? themeMode,
     bool? routerInsecureTls,
   }) async {
+    if (!widget.settingsReady) return;
     final previous = _savedSettings;
     final updated = previous.copyWith(
       themeMode: themeMode,
@@ -240,6 +324,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _saveRouterChanges() async {
+    if (!widget.settingsReady) return;
     final parsedTimeout = int.tryParse(_timeoutController.text.trim());
     final rawLanRouterHost = _lanRouterHostController.text.trim();
     final rawWanRouterHost = _wanRouterHostController.text.trim();
@@ -262,6 +347,12 @@ class _SettingsPageState extends State<SettingsPage> {
       _lanRouterHostError = lanRouterHostErr;
       _wanRouterHostError = wanRouterHostErr;
       _saveError = null;
+      _routerSaveError = null;
+      if (lanRouterHostErr != null) {
+        _editingLanRouter = true;
+      } else if (wanRouterHostErr != null) {
+        _editingLanRouter = false;
+      }
     });
 
     if (timeoutErr != null ||
@@ -291,7 +382,7 @@ class _SettingsPageState extends State<SettingsPage> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _saveError = 'Could not save settings: $error');
+        setState(() => _routerSaveError = 'Could not save settings: $error');
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -405,7 +496,9 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (context) => AlertDialog(
         title: const Text('Import devices'),
         content: Text(
-          'The file contains $count device${count == 1 ? '' : 's'}; you have $existingCount saved. Merge overwrites matching IDs and keeps the other saved devices. Replace all removes devices not in the file.',
+          count == 0
+              ? 'The file contains no devices. Merge will leave your saved list unchanged, and Replace all is disabled to protect it.'
+              : 'The file contains $count device${count == 1 ? '' : 's'}; you have $existingCount saved. Merge overwrites matching IDs and keeps the other saved devices. Replace all removes devices not in the file.',
         ),
         actions: [
           TextButton(
@@ -417,7 +510,9 @@ class _SettingsPageState extends State<SettingsPage> {
             child: const Text('Merge'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: count == 0
+                ? null
+                : () => Navigator.of(context).pop(true),
             child: const Text('Replace all'),
           ),
         ],
@@ -451,6 +546,7 @@ class _SettingsPageState extends State<SettingsPage> {
     required TextEditingController userController,
     required TextEditingController passwordController,
     required String? hostError,
+    required bool enabled,
     required VoidCallback onHostChanged,
   }) {
     final colors = context.uiColors;
@@ -466,6 +562,8 @@ class _SettingsPageState extends State<SettingsPage> {
             label: 'Router Base URL',
             placeholder: 'http://192.168.1.1',
             monospace: true,
+            keyboardType: TextInputType.url,
+            enabled: enabled,
             textInputAction: TextInputAction.next,
             error: hostError,
             onChanged: (_) => onHostChanged(),
@@ -476,6 +574,7 @@ class _SettingsPageState extends State<SettingsPage> {
             placeholder: '10',
             monospace: true,
             keyboardType: TextInputType.number,
+            enabled: enabled,
             textInputAction: TextInputAction.next,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             error: _timeoutError,
@@ -503,6 +602,7 @@ class _SettingsPageState extends State<SettingsPage> {
             label: 'Username',
             placeholder: 'admin',
             monospace: true,
+            enabled: enabled,
             textInputAction: TextInputAction.next,
           ),
           second: WolInput(
@@ -510,6 +610,7 @@ class _SettingsPageState extends State<SettingsPage> {
             label: 'Password',
             placeholder: '••••••••',
             obscureText: true,
+            enabled: enabled,
             textInputAction: TextInputAction.done,
           ),
         ),
@@ -545,6 +646,17 @@ class _SettingsPageState extends State<SettingsPage> {
                 title: 'Settings',
                 subtitle: 'Configure theme, router profiles, device backup, and updates.',
                 children: [
+                  if (!widget.settingsReady) ...[
+                    UiInfoBanner(
+                      message:
+                          widget.settingsLoadError ?? 'Loading saved settings…',
+                      icon: widget.settingsLoadError == null
+                          ? Icons.hourglass_top_rounded
+                          : Icons.error_outline_rounded,
+                      isError: widget.settingsLoadError != null,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   const UiSectionHeader(
                     title: 'Theme',
                     subtitle:
@@ -553,6 +665,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   UiCard(
                     child: UiSegmentedControl<AppThemeMode>(
                       value: _themeMode,
+                      enabled: widget.settingsReady,
                       onChanged: (val) => _autoSaveSetting(themeMode: val),
                       options: const [
                         UiSegmentOption(
@@ -584,6 +697,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       children: [
                         UiSegmentedControl<bool>(
                           value: _editingLanRouter,
+                          enabled: widget.settingsReady,
                           onChanged: (val) =>
                               setState(() => _editingLanRouter = val),
                           options: const [
@@ -602,6 +716,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   userController: _lanRouterUserController,
                                   passwordController: _lanRouterPassController,
                                   hostError: _lanRouterHostError,
+                                  enabled: widget.settingsReady && !_isSaving,
                                   onHostChanged: () {
                                     if (_lanRouterHostError != null) {
                                       setState(
@@ -617,6 +732,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   userController: _wanRouterUserController,
                                   passwordController: _wanRouterPassController,
                                   hostError: _wanRouterHostError,
+                                  enabled: widget.settingsReady && !_isSaving,
                                   onHostChanged: () {
                                     if (_wanRouterHostError != null) {
                                       setState(
@@ -647,30 +763,73 @@ class _SettingsPageState extends State<SettingsPage> {
                                         builder: (context, actionConstraints) {
                                           final cancelButton = WolButton(
                                             variant: WolButtonVariant.secondary,
-                                            onPressed: _isSaving
-                                                ? null
-                                                : _cancelRouterChanges,
+                                            onPressed:
+                                                !_isSaving &&
+                                                    widget.settingsReady
+                                                ? _cancelRouterChanges
+                                                : null,
                                             child: const Text('Cancel'),
                                           );
                                           final saveButton = WolButton(
                                             isLoading: _isSaving,
-                                            onPressed: _saveRouterChanges,
+                                            onPressed: widget.settingsReady
+                                                ? _saveRouterChanges
+                                                : null,
                                             child: const Text('Save'),
                                           );
-                                          if (actionConstraints.maxWidth <
-                                              360) {
-                                            return Row(
+                                          final errorMessage = _routerSaveError;
+                                          final error = errorMessage == null
+                                              ? null
+                                              : Row(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Icon(
+                                                      Icons
+                                                          .error_outline_rounded,
+                                                      size: 18,
+                                                      color: colors.danger,
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Expanded(
+                                                      child: Text(
+                                                        errorMessage,
+                                                        style: TextStyle(
+                                                          color: colors.danger,
+                                                          fontSize: 13,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                );
+                                          if (error != null &&
+                                              actionConstraints.maxWidth <
+                                                  460) {
+                                            return Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
                                               children: [
-                                                Expanded(child: cancelButton),
-                                                const SizedBox(width: 10),
-                                                Expanded(child: saveButton),
+                                                error,
+                                                const SizedBox(height: 10),
+                                                Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: cancelButton,
+                                                    ),
+                                                    const SizedBox(width: 10),
+                                                    Expanded(child: saveButton),
+                                                  ],
+                                                ),
                                               ],
                                             );
                                           }
                                           return Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.end,
                                             children: [
+                                              if (error != null) ...[
+                                                Expanded(child: error),
+                                                const SizedBox(width: 12),
+                                              ],
+                                              const Spacer(),
                                               cancelButton,
                                               const SizedBox(width: 10),
                                               saveButton,
@@ -694,15 +853,19 @@ class _SettingsPageState extends State<SettingsPage> {
                         leadingIcon: Icons.verified_user_outlined,
                         title: 'Allow self-signed HTTPS certificates',
                         subtitle: 'Enable only for trusted local router HTTPS without a CA cert.',
-                        onTap: () => _autoSaveSetting(
-                          routerInsecureTls: !_routerInsecureTls,
-                        ),
+                        onTap: widget.settingsReady
+                            ? () => _autoSaveSetting(
+                                routerInsecureTls: !_routerInsecureTls,
+                              )
+                            : null,
                         trailing: UiSwitch(
                           value: _routerInsecureTls,
                           semanticsLabel:
                               'Allow self-signed HTTPS certificates',
-                          onChanged: (val) =>
-                              _autoSaveSetting(routerInsecureTls: val),
+                          onChanged: widget.settingsReady
+                              ? (val) =>
+                                    _autoSaveSetting(routerInsecureTls: val)
+                              : null,
                         ),
                       ),
                     ],
@@ -727,13 +890,27 @@ class _SettingsPageState extends State<SettingsPage> {
                           trailing: WolButton(
                             variant: WolButtonVariant.secondary,
                             size: WolButtonSize.sm,
-                            isLoading:
-                                _activeDeviceTransfer ==
-                                _DeviceTransferAction.export,
                             onPressed: _activeDeviceTransfer == null
                                 ? _exportDevices
                                 : null,
-                            child: const Text('Export'),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minWidth: 44),
+                              child: Center(
+                                widthFactor: 1.0,
+                                heightFactor: 1.0,
+                                child:
+                                    _activeDeviceTransfer ==
+                                        _DeviceTransferAction.export
+                                    ? SizedBox.square(
+                                        dimension: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: colors.textSecondary,
+                                        ),
+                                      )
+                                    : const Text('Export'),
+                              ),
+                            ),
                           ),
                         ),
                         UiListRow(
@@ -747,13 +924,27 @@ class _SettingsPageState extends State<SettingsPage> {
                           trailing: WolButton(
                             variant: WolButtonVariant.secondary,
                             size: WolButtonSize.sm,
-                            isLoading:
-                                _activeDeviceTransfer ==
-                                _DeviceTransferAction.import,
                             onPressed: _activeDeviceTransfer == null
                                 ? _importDevices
                                 : null,
-                            child: const Text('Import'),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minWidth: 44),
+                              child: Center(
+                                widthFactor: 1.0,
+                                heightFactor: 1.0,
+                                child:
+                                    _activeDeviceTransfer ==
+                                        _DeviceTransferAction.import
+                                    ? SizedBox.square(
+                                        dimension: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: colors.textSecondary,
+                                        ),
+                                      )
+                                    : const Text('Import'),
+                              ),
+                            ),
                           ),
                         ),
                       ],

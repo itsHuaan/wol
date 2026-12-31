@@ -93,15 +93,13 @@ class WolService {
   }
 
   /// Executes the full wake workflow for a [Device], using [settings] for
-  /// optional router ubus port-forwarding (`WakeMode.full`) when configured.
+  /// optional router ubus port-forwarding when configured.
   Future<WolTransmissionResult> wakeDevice(
     Device device, {
     required AppSettings settings,
   }) async {
     var routerApplied = false;
 
-    // Full is an explicit per-device request to synchronize the router. Keep
-    // the legacy global option effective for devices configured before modes.
     if (settings.syncArpWithWake) {
       await _applyRouterPortForwarding(
         settings,

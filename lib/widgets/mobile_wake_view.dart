@@ -215,12 +215,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
             : colors.primary;
 
         final targetCard = UiCard(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            isShortWindow ? 6 : 10,
-            8,
-            isShortWindow ? 8 : 12,
-          ),
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -333,13 +328,19 @@ class _MobileWakeViewState extends State<MobileWakeView>
                       ),
                     ],
                     child: SizedBox(
-                      width: 36,
-                      height: 36,
+                      width: 48,
+                      height: 48,
                       child: Center(
-                        child: Icon(
-                          Icons.more_vert_rounded,
-                          size: 20,
-                          color: colors.textSecondary,
+                        child: SizedBox(
+                          width: 36,
+                          height: 36,
+                          child: Center(
+                            child: Icon(
+                              Icons.more_vert_rounded,
+                              size: 20,
+                              color: colors.textSecondary,
+                            ),
+                          ),
                         ),
                       ),
                     ),

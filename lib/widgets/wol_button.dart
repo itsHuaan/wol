@@ -45,7 +45,7 @@ class WolButton extends StatelessWidget {
     );
     final buttonStyle = ButtonStyle(
       visualDensity: VisualDensity.standard,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      tapTargetSize: MaterialTapTargetSize.padded,
       minimumSize: WidgetStatePropertyAll(
         Size(size == WolButtonSize.icon ? height : 64, height),
       ),

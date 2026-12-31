@@ -121,6 +121,7 @@ class ToastOverlay extends StatelessWidget {
                                 key: ValueKey(toast.id),
                                 toast: toast,
                                 onDismiss: () => controller.dismiss(toast.id),
+                                announce: toast.id == toasts.last.id,
                               ),
                               const SizedBox(height: 8),
                             ],
@@ -140,10 +141,16 @@ class ToastOverlay extends StatelessWidget {
 }
 
 class _ToastCard extends StatelessWidget {
-  const _ToastCard({super.key, required this.toast, required this.onDismiss});
+  const _ToastCard({
+    super.key,
+    required this.toast,
+    required this.onDismiss,
+    required this.announce,
+  });
 
   final ToastMessage toast;
   final VoidCallback onDismiss;
+  final bool announce;
 
   @override
   Widget build(BuildContext context) {
@@ -167,37 +174,45 @@ class _ToastCard extends StatelessWidget {
           ),
         );
       },
-      child: Material(
-        color: Colors.transparent,
-        child: GestureDetector(
-          onTap: onDismiss,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: colors.surfaceElevated,
-              borderRadius: BorderRadius.circular(22),
-              border: colors.isDark
-                  ? Border.all(color: colors.border)
-                  : Border.all(color: colors.divider),
-              boxShadow: colors.floatingShadow,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 20, color: iconColor),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text(
-                    toast.message,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textPrimary,
-                      height: 1.35,
+      child: Semantics(
+        container: true,
+        liveRegion: announce,
+        label: toast.message,
+        button: true,
+        onTap: onDismiss,
+        excludeSemantics: true,
+        child: Material(
+          color: Colors.transparent,
+          child: GestureDetector(
+            onTap: onDismiss,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: colors.surfaceElevated,
+                borderRadius: BorderRadius.circular(22),
+                border: colors.isDark
+                    ? Border.all(color: colors.border)
+                    : Border.all(color: colors.divider),
+                boxShadow: colors.floatingShadow,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 20, color: iconColor),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      toast.message,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textPrimary,
+                        height: 1.35,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

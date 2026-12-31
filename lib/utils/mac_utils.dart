@@ -1,7 +1,12 @@
 import 'package:flutter/services.dart';
 
 /// Matches both the ReactJS MAC_REGEX and wake-pc.sh validate_mac regex.
-final RegExp macAddressRegex = RegExp(r'^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$');
+final RegExp macAddressRegex = RegExp(
+  r'^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$',
+);
+final RegExp _completeMacInText = RegExp(
+  r'(?<![0-9A-Fa-f])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f])',
+);
 
 bool validateMac(String mac) {
   return macAddressRegex.hasMatch(mac.trim());
@@ -31,7 +36,9 @@ Uint8List parseMacBytes(String mac) {
 /// Replicates formatMacAddress from docs/wol-client/src/utils/validators.js.
 String formatMacAddress(String value) {
   if (value.isEmpty) return '';
-  final clean = value.replaceAll(RegExp(r'[^0-9A-Fa-f]'), '').toUpperCase();
+  final completeMatch = _completeMacInText.firstMatch(value);
+  final input = completeMatch?.group(0) ?? value;
+  final clean = input.replaceAll(RegExp(r'[^0-9A-Fa-f]'), '').toUpperCase();
   if (clean.isEmpty) return '';
   final buffer = StringBuffer();
   final limit = clean.length > 12 ? 12 : clean.length;
@@ -65,10 +72,14 @@ class MacAddressInputFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    final selectionEnd = newValue.selection.extentOffset.clamp(0, newValue.text.length);
+    final selectionEnd = newValue.selection.extentOffset.clamp(
+      0,
+      newValue.text.length,
+    );
     final hexBefore = countHexChars(newValue.text.substring(0, selectionEnd));
     final formatted = formatMacAddress(newValue.text);
-    final caret = caretPositionForHexCount(hexBefore).clamp(0, formatted.length);
+    final caret = caretPositionForHexCount(hexBefore)
+        .clamp(0, formatted.length);
     return TextEditingValue(
       text: formatted,
       selection: TextSelection.collapsed(offset: caret),

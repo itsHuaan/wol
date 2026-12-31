@@ -17,12 +17,21 @@ String normalizeHostInput(String rawHost) {
 bool validateHost(String rawHost) {
   final host = normalizeHostInput(rawHost);
   if (host.isEmpty) return false;
-  if (InternetAddress.tryParse(host) != null) return true;
+  final parsedAddress = InternetAddress.tryParse(host);
+  if (parsedAddress != null) return true;
+  if (RegExp(r'^\d+(?:\.\d+){3}$').hasMatch(host)) return false;
   // Valid DNS hostname / DDNS label syntax without whitespace or control chars.
   final hostnameRegex = RegExp(
     r'^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?$',
   );
   return hostnameRegex.hasMatch(host);
+}
+
+bool hostInputIncludesPort(String rawHost) {
+  final host = normalizeHostInput(rawHost);
+  if (InternetAddress.tryParse(host) != null) return false;
+  return RegExp(r'^[^:]+:\d+$').hasMatch(host) ||
+      RegExp(r'^\[[0-9A-Fa-f:.%]+\]:\d+$').hasMatch(host);
 }
 
 bool validatePort(int? port) {

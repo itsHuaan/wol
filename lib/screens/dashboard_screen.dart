@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../models/app_settings.dart';
 import '../models/device.dart';
+import '../models/wol_result.dart';
 import '../repositories/device_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../services/app_update_service.dart';
@@ -48,13 +50,15 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   List<Device> _devices = [];
   String? _selectedDeviceId;
   UiNavDestination _activeDestination = UiNavDestination.devices;
-  int _settingsPageRevision = 0;
   AppSettings _settings = const AppSettings();
   bool _isLoading = true;
+  bool _settingsLoaded = false;
+  String? _settingsLoadError;
+  String? _deviceLoadError;
   bool _isCheckingForUpdates = false;
   static const MethodChannel _widgetWakeChannel = MethodChannel(
     'com.itshuaan.wol/widget_wake',
@@ -66,6 +70,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (Platform.isAndroid) {
       _widgetWakeChannel.setMethodCallHandler(_handleWidgetWakeMethodCall);
     }
@@ -78,6 +83,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (Platform.isAndroid) {
       _widgetWakeChannel.setMethodCallHandler(null);
     }
@@ -85,38 +91,65 @@ class _DashboardScreenState extends State<DashboardScreen>
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_isLoading) {
+      unawaited(_refreshDevices());
+    }
+  }
+
   Future<void> _loadInitialData() async {
     setState(() => _isLoading = true);
     _skeletonPulseController.repeat(reverse: true);
+    List<Device>? loadedDevices;
+    AppSettings? loadedSettings;
+    String? savedSelectedDeviceId;
     try {
-      final results = await Future.wait([
-        widget.deviceRepository.loadDevices(),
-        widget.settingsRepository.loadSettings(),
-        widget.deviceRepository.loadSelectedDeviceId(),
-      ]);
+      try {
+        loadedDevices = await widget.deviceRepository.loadDevices();
+      } catch (_) {}
+      try {
+        loadedSettings = await widget.settingsRepository.loadSettings();
+      } catch (_) {}
+      var selectedDeviceReadSucceeded = false;
+      try {
+        savedSelectedDeviceId = await widget.deviceRepository
+            .loadSelectedDeviceId();
+        selectedDeviceReadSucceeded = true;
+      } catch (_) {}
+
       if (!mounted) return;
-      final devices = results[0] as List<Device>;
-      final loadedSettings = results[1] as AppSettings;
-      final savedSelectedDeviceId = results[2] as String?;
       final selectedDeviceId =
-          devices.any((device) => device.id == savedSelectedDeviceId)
-          ? savedSelectedDeviceId
-          : null;
+          loadedDevices != null && selectedDeviceReadSucceeded
+          ? loadedDevices.any((device) => device.id == savedSelectedDeviceId)
+                ? savedSelectedDeviceId
+                : null
+          : _selectedDeviceId;
       setState(() {
-        _devices = devices;
-        _selectedDeviceId = selectedDeviceId;
-        _settings = loadedSettings;
-        if (_activeDestination == UiNavDestination.devices) {
-          _settingsPageRevision++;
+        if (loadedDevices != null) {
+          _devices = loadedDevices;
+          _deviceLoadError = null;
+        } else {
+          _deviceLoadError = 'Saved devices could not be read. The existing data was left unchanged.';
         }
+        if (loadedSettings != null) {
+          _settings = loadedSettings;
+          _settingsLoaded = true;
+          _settingsLoadError = null;
+        } else {
+          _settingsLoaded = false;
+          _settingsLoadError = 'Saved settings could not be read. Changes are disabled to protect the existing file.';
+        }
+        _selectedDeviceId = selectedDeviceId;
       });
-      widget.onThemeModeChanged?.call(loadedSettings.themeMode);
-      if (savedSelectedDeviceId != null && selectedDeviceId == null) {
-        await _saveSelectedDeviceId(null);
+      if (loadedSettings != null) {
+        widget.onThemeModeChanged?.call(loadedSettings.themeMode);
       }
-    } catch (_) {
-      if (mounted) {
-        widget.toastController.error('Failed to load devices');
+      if (loadedDevices != null &&
+          selectedDeviceReadSucceeded &&
+          savedSelectedDeviceId != null &&
+          selectedDeviceId == null) {
+        await _saveSelectedDeviceId(null);
       }
     } finally {
       if (mounted) {
@@ -184,12 +217,18 @@ class _DashboardScreenState extends State<DashboardScreen>
       setState(() {
         _devices = loaded;
         _selectedDeviceId = selectedDeviceId;
+        _deviceLoadError = null;
       });
       if (selectedDeviceId == null) {
         await _saveSelectedDeviceId(null);
       }
     } catch (_) {
-      if (mounted) widget.toastController.error('Failed to load devices');
+      if (mounted) {
+        setState(() {
+          _deviceLoadError = 'Saved devices could not be read. The existing data was left unchanged.';
+        });
+        widget.toastController.error('Failed to load saved devices');
+      }
     }
   }
 
@@ -213,30 +252,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<bool> _handleWakeDevice(Device device) async {
+    final WolTransmissionResult result;
     try {
-      final result = await widget.wolService.wakeDevice(
-        device,
-        settings: _settings,
-      );
-      final updatedDevice = await widget.deviceRepository.recordWake(
-        device.id,
-        at: result.transmittedAt,
-      );
-      if (mounted) {
-        if (updatedDevice != null) {
-          setState(() {
-            _devices = [
-              for (final item in _devices)
-                if (item.id == updatedDevice.id) updatedDevice else item,
-            ];
-          });
-        }
-        widget.toastController.success(
-          'Sent wake packet to ${device.name} '
-          '(${result.resolvedAddress}:${result.port})',
-        );
-      }
-      return true;
+      result = await widget.wolService.wakeDevice(device, settings: _settings);
     } catch (e) {
       if (mounted) {
         final raw = e.toString();
@@ -252,14 +270,47 @@ class _DashboardScreenState extends State<DashboardScreen>
       }
       return false;
     }
+
+    Device? updatedDevice;
+    Object? historyError;
+    try {
+      updatedDevice = await widget.deviceRepository.recordWake(
+        device.id,
+        at: result.transmittedAt,
+      );
+    } catch (error) {
+      historyError = error;
+    }
+    if (mounted) {
+      final savedDevice = updatedDevice;
+      if (savedDevice != null) {
+        setState(() {
+          _devices = [
+            for (final item in _devices)
+              if (item.id == savedDevice.id) savedDevice else item,
+          ];
+        });
+      }
+      final destination = '${result.resolvedAddress}:${result.port}';
+      widget.toastController.success(
+        historyError == null
+            ? 'Sent wake packet to ${device.name} ($destination)'
+            : 'Wake packet sent to ${device.name} ($destination), but its history could not be saved.',
+      );
+    }
+    return true;
   }
 
   Future<void> _setSyncArpWithWake(bool enabled) async {
+    if (!_settingsLoaded) return;
     final previous = _settings;
     final updated = previous.copyWith(syncArpWithWake: enabled);
     setState(() => _settings = updated);
     try {
-      await widget.settingsRepository.saveSettings(updated);
+      final saved = await widget.settingsRepository.updateSettings(
+        (current) => current.copyWith(syncArpWithWake: enabled),
+      );
+      if (mounted) setState(() => _settings = saved);
     } catch (_) {
       if (!mounted) return;
       setState(() => _settings = previous);
@@ -356,7 +407,6 @@ class _DashboardScreenState extends State<DashboardScreen>
   void _closeSettingsPage() {
     setState(() {
       _activeDestination = UiNavDestination.devices;
-      _settingsPageRevision++;
     });
   }
 
@@ -462,8 +512,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                         child: Center(
                                           child: ConstrainedBox(
                                             constraints: const BoxConstraints(
-                                              maxWidth:
-                                                  UiSpacing.pageMaxWidth,
+                                              maxWidth: UiSpacing.pageMaxWidth,
                                             ),
                                             child: SafeArea(
                                               top:
@@ -525,8 +574,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                     },
                   ),
                   SettingsPage(
-                    key: ValueKey(_settingsPageRevision),
                     initialSettings: _settings,
+                    settingsReady: _settingsLoaded,
+                    settingsLoadError: _settingsLoadError,
                     showUpdateChecker: Platform.isAndroid,
                     showDeviceTransfer: Platform.isAndroid,
                     deviceRepository: widget.deviceRepository,
@@ -534,17 +584,37 @@ class _DashboardScreenState extends State<DashboardScreen>
                     onCheckForUpdates: _checkForAppUpdates,
                     onThemeModeChanged: widget.onThemeModeChanged,
                     onAutoSave: (updated) async {
-                      await widget.settingsRepository.saveSettings(updated);
+                      final saved = await widget.settingsRepository
+                          .updateSettings(
+                            (current) => current.copyWith(
+                              themeMode: updated.themeMode,
+                              routerInsecureTls: updated.routerInsecureTls,
+                            ),
+                          );
                       if (mounted) {
-                        setState(() => _settings = updated);
-                        widget.onThemeModeChanged?.call(updated.themeMode);
+                        setState(() => _settings = saved);
+                        widget.onThemeModeChanged?.call(saved.themeMode);
                       }
                     },
                     onSave: (updated) async {
-                      await widget.settingsRepository.saveSettings(updated);
+                      final saved = await widget.settingsRepository
+                          .updateSettings(
+                            (current) => current.copyWith(
+                              routerHost: updated.routerHost,
+                              routerUbusPath: updated.routerUbusPath,
+                              routerUser: updated.routerUser,
+                              routerPassword: updated.routerPassword,
+                              internalRouterHost: updated.internalRouterHost,
+                              internalRouterUser: updated.internalRouterUser,
+                              internalRouterPassword:
+                                  updated.internalRouterPassword,
+                              requestTimeoutSeconds:
+                                  updated.requestTimeoutSeconds,
+                            ),
+                          );
                       if (mounted) {
-                        setState(() => _settings = updated);
-                        widget.onThemeModeChanged?.call(updated.themeMode);
+                        setState(() => _settings = saved);
+                        widget.onThemeModeChanged?.call(saved.themeMode);
                         widget.toastController.success('Settings saved');
                       }
                     },
@@ -670,50 +740,59 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Semantics(
       container: true,
       button: true,
+      toggled: fullMode,
       excludeSemantics: true,
       label: 'Wake mode',
       value: fullMode ? 'Router sync plus magic packet' : 'Magic packet only',
+      onTap: () => _setSyncArpWithWake(!fullMode),
       child: Tooltip(
         excludeFromSemantics: true,
         message: fullMode
             ? 'Full wake: router sync + magic packet'
             : 'Magic packet only · tap for full wake',
         child: Material(
-          color: fullMode ? colors.primarySoft : colors.surface,
-          borderRadius: BorderRadius.circular(UiRadius.pill),
-          clipBehavior: Clip.antiAlias,
+          color: Colors.transparent,
           child: InkWell(
+            borderRadius: BorderRadius.circular(UiRadius.pill),
             onTap: () => _setSyncArpWithWake(!fullMode),
-            child: Container(
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Material(
+                color: fullMode ? colors.primarySoft : colors.surface,
                 borderRadius: BorderRadius.circular(UiRadius.pill),
-                border: Border.all(
-                  color: fullMode
-                      ? colors.primary.withValues(alpha: 0.45)
-                      : (colors.isDark ? colors.border : colors.divider),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    fullMode ? Icons.sync_rounded : Icons.bolt_rounded,
-                    size: 16,
-                    color: activeColor,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    fullMode ? 'FULL' : 'PACKET',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                      color: activeColor,
+                clipBehavior: Clip.antiAlias,
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(UiRadius.pill),
+                    border: Border.all(
+                      color: fullMode
+                          ? colors.primary.withValues(alpha: 0.45)
+                          : (colors.isDark ? colors.border : colors.divider),
                     ),
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        fullMode ? Icons.sync_rounded : Icons.bolt_rounded,
+                        size: 16,
+                        color: activeColor,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        fullMode ? 'FULL' : 'PACKET',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                          color: activeColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -908,6 +987,43 @@ class _DashboardScreenState extends State<DashboardScreen>
       );
     }
 
+    if (_deviceLoadError != null) {
+      return SingleChildScrollView(
+        child: UiCard(
+          radius: UiRadius.panel,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.error_outline_rounded, color: colors.danger, size: 32),
+              const SizedBox(height: 12),
+              Text(
+                'Saved devices could not be loaded',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: colors.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _deviceLoadError!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.textSecondary),
+              ),
+              const SizedBox(height: 16),
+              WolButton(
+                variant: WolButtonVariant.secondary,
+                onPressed: _refreshDevices,
+                child: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     if (_devices.isEmpty) {
       return SingleChildScrollView(
         child: UiCard(
@@ -956,31 +1072,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               ),
               const SizedBox(height: 24),
-              // Wrap(
-              //   spacing: 12,
-              //   runSpacing: 12,
-              //   alignment: WrapAlignment.center,
-              //   children: [
-              //     WolButton(
-              //       variant: WolButtonVariant.primary,
-              //       onPressed: () => _openAddPage(),
-              //       child: const Row(
-              //         mainAxisSize: MainAxisSize.min,
-              //         children: [
-              //           Icon(Icons.add_rounded, size: 18),
-              //           SizedBox(width: 8),
-              //           Flexible(
-              //             child: Text(
-              //               'Add First Device',
-              //               maxLines: 1,
-              //               overflow: TextOverflow.ellipsis,
-              //             ),
-              //           ),
-              //         ],
-              //       ),
-              //     ),
-              //   ],
-              // ),
+              WolButton(
+                variant: WolButtonVariant.primary,
+                onPressed: () => _openAddPage(),
+                child: const Text('Add First Device'),
+              ),
             ],
           ),
         ),

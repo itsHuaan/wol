@@ -128,16 +128,14 @@ class DeviceTransferService {
     required bool replace,
   }) async {
     if (replace) {
+      if (imported.isEmpty) {
+        throw const FormatException(
+          'The imported file contains no devices; the saved list was not changed.',
+        );
+      }
       await repository.saveDevices(imported);
       return;
     }
-
-    final merged = <String, Device>{
-      for (final device in await repository.loadDevices()) device.id: device,
-    };
-    for (final device in imported) {
-      merged[device.id] = device;
-    }
-    await repository.saveDevices(merged.values.toList());
+    await repository.mergeDevices(imported);
   }
 }

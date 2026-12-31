@@ -87,6 +87,8 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         },
       );
 
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+
       final installerOpened = await widget.updateService.installApk(
         _downloadedApkPath!,
         widget.release,
@@ -121,140 +123,144 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         ? 'No release notes were provided.'
         : widget.release.releaseNotes;
 
-    return WolModalShell(
-      maxWidth: 460,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const WolModalHeader(
-            eyebrow: 'UPDATE AVAILABLE',
-            title: 'New WoL version',
-            leadingIcon: Icons.system_update_alt_rounded,
-          ),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceVariant.withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(UiRadius.control),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              'Version ${widget.release.version}',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: colors.textPrimary,
+    return PopScope<Object?>(
+      canPop: !_isWorking,
+      child: WolModalShell(
+        maxWidth: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            WolModalHeader(
+              eyebrow: 'UPDATE AVAILABLE',
+              title: 'New WoL version',
+              leadingIcon: Icons.system_update_alt_rounded,
+              closeEnabled: !_isWorking,
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceVariant.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(UiRadius.control),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'Version ${widget.release.version}',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.textPrimary,
+                                ),
                               ),
+                              const Spacer(),
+                              UiBadge(
+                                label: _formatBytes(widget.release.fileSize),
+                                monospace: true,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.release.fileName,
+                            style: AppTypography.mono(
+                              fontSize: 12,
+                              color: colors.textSecondary,
                             ),
-                            const Spacer(),
-                            UiBadge(
-                              label: _formatBytes(widget.release.fileSize),
-                              monospace: true,
-                            ),
-                          ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Release notes',
+                      style: AppTypography.sectionLabel(context),
+                    ),
+                    const SizedBox(height: 8),
+                    SelectableText(
+                      releaseNotes,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: colors.textSecondary,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Android may ask you to allow WoL to install apps from this source before it opens the installer.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.textTertiary,
+                        height: 1.4,
+                      ),
+                    ),
+                    if (_isWorking && _downloadedApkPath == null) ...[
+                      const SizedBox(height: 16),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(UiRadius.pill),
+                        child: LinearProgressIndicator(
+                          value: _progress,
+                          minHeight: 6,
+                          backgroundColor: colors.surfaceVariant,
+                          color: colors.primary,
                         ),
-                        const SizedBox(height: 4),
+                      ),
+                      if (_totalBytes > 0) ...[
+                        const SizedBox(height: 6),
                         Text(
-                          widget.release.fileName,
+                          '${_formatBytes(_receivedBytes)} / ${_formatBytes(_totalBytes)}',
                           style: AppTypography.mono(
-                            fontSize: 12,
-                            color: colors.textSecondary,
+                            fontSize: 11,
+                            color: colors.textTertiary,
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Release notes',
-                    style: AppTypography.sectionLabel(context),
-                  ),
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    releaseNotes,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      color: colors.textSecondary,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Android may ask you to allow WoL to install apps from this source before it opens the installer.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colors.textTertiary,
-                      height: 1.4,
-                    ),
-                  ),
-                  if (_isWorking && _downloadedApkPath == null) ...[
-                    const SizedBox(height: 16),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(UiRadius.pill),
-                      child: LinearProgressIndicator(
-                        value: _progress,
-                        minHeight: 6,
-                        backgroundColor: colors.surfaceVariant,
-                        color: colors.primary,
-                      ),
-                    ),
-                    if (_totalBytes > 0) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        '${_formatBytes(_receivedBytes)} / ${_formatBytes(_totalBytes)}',
-                        style: AppTypography.mono(
-                          fontSize: 11,
-                          color: colors.textTertiary,
-                        ),
+                    ],
+                    if (_status != null || _error != null) ...[
+                      const SizedBox(height: 14),
+                      UiInfoBanner(
+                        message: _error ?? _status!,
+                        isError: _error != null,
+                        icon: _error != null
+                            ? Icons.error_outline_rounded
+                            : Icons.info_outline_rounded,
                       ),
                     ],
                   ],
-                  if (_status != null || _error != null) ...[
-                    const SizedBox(height: 14),
-                    UiInfoBanner(
-                      message: _error ?? _status!,
-                      isError: _error != null,
-                      icon: _error != null
-                          ? Icons.error_outline_rounded
-                          : Icons.info_outline_rounded,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          WolModalFooter(
-            children: [
-              WolButton(
-                variant: WolButtonVariant.secondary,
-                onPressed: _isWorking
-                    ? null
-                    : () => Navigator.of(context).pop(),
-                child: const Text('Later'),
-              ),
-              WolButton(
-                isLoading: _isWorking && _downloadedApkPath == null,
-                onPressed: _isWorking ? null : _downloadAndInstall,
-                child: Text(
-                  _downloadedApkPath == null
-                      ? 'Download & Install'
-                      : 'Install Update',
                 ),
               ),
-            ],
-          ),
-        ],
+            ),
+            WolModalFooter(
+              children: [
+                WolButton(
+                  variant: WolButtonVariant.secondary,
+                  onPressed: _isWorking
+                      ? null
+                      : () => Navigator.of(context).pop(),
+                  child: const Text('Later'),
+                ),
+                WolButton(
+                  isLoading: _isWorking && _downloadedApkPath == null,
+                  onPressed: _isWorking ? null : _downloadAndInstall,
+                  child: Text(
+                    _downloadedApkPath == null
+                        ? 'Download & Install'
+                        : 'Install Update',
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

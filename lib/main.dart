@@ -12,9 +12,21 @@ import 'services/wol_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/toast_overlay.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(WolApp());
+  final settingsRepository = SettingsRepository();
+  var initialThemeMode = AppThemeMode.system;
+  try {
+    initialThemeMode = (await settingsRepository.loadSettings()).themeMode;
+  } catch (_) {
+    // Start with the system theme if local settings are unavailable.
+  }
+  runApp(
+    WolApp(
+      settingsRepository: settingsRepository,
+      initialThemeMode: initialThemeMode,
+    ),
+  );
 }
 
 /// Headless entrypoint used by Android home-screen widget wake requests.
@@ -62,7 +74,11 @@ Future<void> widgetWakeEntrypoint() async {
         device,
         settings: widgetSettings,
       );
-      await deviceRepository.recordWake(device.id, at: result.transmittedAt);
+      try {
+        await deviceRepository.recordWake(device.id, at: result.transmittedAt);
+      } catch (_) {
+        // Packet dispatch succeeded; a history write must not report it failed.
+      }
       return {
         'success': true,
         'message':
@@ -88,6 +104,7 @@ class WolApp extends StatefulWidget {
     SettingsRepository? settingsRepository,
     WolService? wolService,
     NetworkDiscoveryService? discoveryService,
+    this.initialThemeMode = AppThemeMode.system,
   }) : deviceRepository = deviceRepository ?? DeviceRepository(),
        settingsRepository = settingsRepository ?? SettingsRepository(),
        wolService = wolService ?? WolService(),
@@ -97,6 +114,7 @@ class WolApp extends StatefulWidget {
   final SettingsRepository settingsRepository;
   final WolService wolService;
   final NetworkDiscoveryService discoveryService;
+  final AppThemeMode initialThemeMode;
 
   @override
   State<WolApp> createState() => _WolAppState();
@@ -104,7 +122,13 @@ class WolApp extends StatefulWidget {
 
 class _WolAppState extends State<WolApp> {
   final ToastController _toastController = ToastController();
-  AppThemeMode _themeMode = AppThemeMode.system;
+  late AppThemeMode _themeMode;
+
+  @override
+  void initState() {
+    super.initState();
+    _themeMode = widget.initialThemeMode;
+  }
 
   void _handleThemeModeChanged(AppThemeMode mode) {
     if (_themeMode == mode || !mounted) return;

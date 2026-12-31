@@ -1,5 +1,3 @@
-import 'wake_mode.dart';
-
 class Device {
   const Device({
     required this.id,
@@ -9,7 +7,6 @@ class Device {
     this.port = 9,
     this.internalPort,
     this.packetCount = 1,
-    this.wakeMode = WakeMode.magic,
     this.internalNetwork = false,
     this.createdAt,
     this.updatedAt,
@@ -33,9 +30,6 @@ class Device {
   /// Number of magic packets sent per wake attempt (`--count` in wake-pc.sh).
   final int packetCount;
 
-  /// Whether to send magic packet only or execute router ubus port-forwarding first.
-  final WakeMode wakeMode;
-
   /// Whether this device uses the local LAN router profile (false uses WAN).
   final bool internalNetwork;
 
@@ -52,7 +46,6 @@ class Device {
     int? internalPort,
     bool clearInternalPort = false,
     int? packetCount,
-    WakeMode? wakeMode,
     bool? internalNetwork,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -65,9 +58,10 @@ class Device {
       macAddress: macAddress ?? this.macAddress,
       host: host ?? this.host,
       port: port ?? this.port,
-      internalPort: clearInternalPort ? null : (internalPort ?? this.internalPort),
+      internalPort: clearInternalPort
+          ? null
+          : (internalPort ?? this.internalPort),
       packetCount: packetCount ?? this.packetCount,
-      wakeMode: wakeMode ?? this.wakeMode,
       internalNetwork: internalNetwork ?? this.internalNetwork,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -84,7 +78,6 @@ class Device {
       'port': port,
       if (internalPort != null) 'internalPort': internalPort,
       'packetCount': packetCount,
-      'wakeMode': wakeMode.wireValue,
       'internalNetwork': internalNetwork,
       if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
       if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
@@ -118,7 +111,6 @@ class Device {
       port: parsedPort,
       internalPort: parsedInternalPort,
       packetCount: parsedCount < 1 ? 1 : parsedCount,
-      wakeMode: WakeMode.fromString(json['wakeMode']?.toString()),
       internalNetwork: json['internalNetwork'] == true,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString())

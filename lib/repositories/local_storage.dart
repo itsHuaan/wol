@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,9 +8,28 @@ import 'package:flutter/services.dart';
 /// device/desktop (with zero external package dependencies) and optional
 /// in-memory storage for tests.
 abstract class LocalStorage {
+  final Map<String, Future<void>> _pendingLocks = {};
+
   Future<String?> readString(String key);
   Future<void> writeString(String key, String value);
   Future<void> remove(String key);
+
+  Future<T> withExclusiveLock<T>(
+    String key,
+    Future<T> Function() action,
+  ) async {
+    final previous = _pendingLocks[key] ?? Future<void>.value();
+    final release = Completer<void>();
+    final next = release.future;
+    _pendingLocks[key] = next;
+    await previous;
+    try {
+      return await action();
+    } finally {
+      if (identical(_pendingLocks[key], next)) _pendingLocks.remove(key);
+      release.complete();
+    }
+  }
 
   Future<Map<String, dynamic>?> readJsonMap(String key) async {
     final raw = await readString(key);
@@ -53,6 +73,24 @@ class FileLocalStorage extends LocalStorage {
 
   final Directory? _explicitDirectory;
   Directory? _cachedDirectory;
+
+  @override
+  Future<T> withExclusiveLock<T>(String key, Future<T> Function() action) {
+    return super.withExclusiveLock(key, () async {
+      final dataFile = await _fileForKey(key);
+      final lockFile = File('${dataFile.path}.lock');
+      final handle = await lockFile.open(mode: FileMode.append);
+      var locked = false;
+      try {
+        await handle.lock(FileLock.exclusive);
+        locked = true;
+        return await action();
+      } finally {
+        if (locked) await handle.unlock();
+        await handle.close();
+      }
+    });
+  }
 
   Future<Directory> _resolveDirectory() async {
     if (_cachedDirectory != null) return _cachedDirectory!;
@@ -105,13 +143,9 @@ class FileLocalStorage extends LocalStorage {
 
   @override
   Future<String?> readString(String key) async {
-    try {
-      final file = await _fileForKey(key);
-      if (!await file.exists()) return null;
-      return await file.readAsString();
-    } on FileSystemException {
-      return null;
-    }
+    final file = await _fileForKey(key);
+    if (!await file.exists()) return null;
+    return file.readAsString();
   }
 
   @override
