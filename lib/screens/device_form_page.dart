@@ -364,7 +364,7 @@ class _DeviceFormPageState extends State<DeviceFormPage> {
                               secondFlex: 1,
                               first: WolInput(
                                 controller: _hostController,
-                                label: 'Device IP or Hostname',
+                                label: 'Host',
                                 placeholder: '192.168.1.50 or host.ddns.net',
                                 monospace: true,
                                 keyboardType: TextInputType.url,
@@ -378,7 +378,7 @@ class _DeviceFormPageState extends State<DeviceFormPage> {
                               ),
                               second: WolInput(
                                 controller: _portController,
-                                label: 'UDP Port',
+                                label: 'Port',
                                 placeholder: widget.settings.defaultPort
                                     .toString(),
                                 monospace: true,

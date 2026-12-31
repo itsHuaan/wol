@@ -399,7 +399,7 @@ class _MobileWakeViewState extends State<MobileWakeView>
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '$host · UDP ${device.port}',
+                                  '$host:${device.port}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.mono(
@@ -607,7 +607,7 @@ class _SheetDeviceOption extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '$host · UDP ${device.port}',
+                    '$host:${device.port}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.mono(

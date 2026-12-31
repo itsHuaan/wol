@@ -138,7 +138,7 @@ class WolService {
       throw WolException("Invalid destination host: '$host'");
     }
     if (!validatePort(port)) {
-      throw WolException("Invalid UDP port: '$port' (must be 1..65535)");
+      throw WolException("Invalid port: '$port' (must be 1..65535)");
     }
     if (!validatePacketCount(count)) {
       throw WolException("Invalid packet count: '$count' (must be 1..100)");
